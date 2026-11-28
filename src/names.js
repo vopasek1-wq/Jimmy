@@ -15,6 +15,7 @@ const ALIASES = {
   // reprezentace: SofaScore píše Czechia a Türkiye, Scores24 Czech Republic a Turkey
   "czech republic": "czechia", turkey: "turkiye",
   // přejmenované / zkrácené kluby (Scores24 × SofaScore)
+  "ofi crete": "ofi", "ofi heraklion": "ofi", aarhus: "agf", "aarhus gf": "agf", "agf aarhus": "agf",   // SofaScore × Scores24
   saburtalo: "iberia 1999", "saburtalo tbilisi": "iberia 1999", "strasbourg koenigshoffen": "fcos koenigshoffen",
   ocpam: "olympique charleville prix ardenne metropole",
   "borussia monchengladbach": "monchengladbach", gladbach: "monchengladbach", psg: "paris saint germain",
