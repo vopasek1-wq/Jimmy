@@ -108,16 +108,16 @@ function renderLiveDetail() {
 
 async function loadLiveDetail() {
   const id = live.selected;
-  if (!desktop || id === null) return;
-  const res = await desktop.live.detail(id);
+  if (!bridge || id === null) return;
+  const res = await bridge.live.detail(id);
   if (id !== live.selected) return; // mezitím vybrán jiný zápas
   if (res.ok) { live.detail = { id, ...res.data }; live.detailError = null; } else live.detailError = res.error;
   renderLiveDetail();
 }
 
 async function loadLiveList() {
-  if (!desktop) return;
-  const res = await desktop.live.list();
+  if (!bridge) return;
+  const res = await bridge.live.list();
   live.loaded = true;
   if (res.ok) { live.list = res.data; live.error = null; } else live.error = res.error;
   if (live.selected !== null && !live.list.some((m) => m.id === live.selected)) { live.selected = null; live.detail = null; }

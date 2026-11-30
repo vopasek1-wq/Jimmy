@@ -10,9 +10,9 @@ async function start() {
   renderIcons();
   renderAll();
   renderHistory();
-  if (!desktop) return;
+  if (!bridge) return;
 
-  const info = await desktop.appInfo();
+  const info = await bridge.appInfo();
   if (info) {
     const build = Number((/\.(\d+)$/.exec(info.version || "") || [])[1] || 0);
     if (build) {
@@ -26,7 +26,7 @@ async function start() {
     for (const l of state.leagues) groupOfKey.set(l.key, l.group || l.key);
     if (state.league && !state.leagues.some((l) => l.key === state.league && l.group === l.key)) state.league = "";
   }
-  const cached = await desktop.tips.cached();
+  const cached = await bridge.tips.cached();
   if (cached.ok) state.payload = cached.data;
   else state.error = cached.error;
   renderAll();
@@ -45,11 +45,11 @@ setInterval(() => { if (awake() && !state.busy && state.payload) { renderTips();
 
 // Skóre rozehraných zápasů se každou minutu zaktualizuje ze SofaScore (nestahuje se všechno znovu).
 async function liveScoreTick() {
-  if (!desktop || state.busy || !state.payload || !awake()) return;
+  if (!bridge || state.busy || !state.payload || !awake()) return;
   const now = Date.now();
   if (!state.payload.tips.some((t) => ["live", "started"].includes(matchState(t, now).kind))) return;
   try {
-    const res = await desktop.tips.live();
+    const res = await bridge.tips.live();
     if (res.ok && res.data && !state.busy) {
       state.payload = { ...state.payload, tips: res.data };
       renderTips();
@@ -65,6 +65,6 @@ function wakeUp() {
   if (app.dataset.view === "live") loadLiveList().then(loadLiveDetail);
 }
 document.addEventListener("visibilitychange", wakeUp);
-if (desktop && desktop.onVisibleChange) desktop.onVisibleChange((shown) => { windowShown = shown; wakeUp(); });
+if (bridge && bridge.onVisibleChange) bridge.onVisibleChange((shown) => { windowShown = shown; wakeUp(); });
 
 start();

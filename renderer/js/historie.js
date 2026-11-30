@@ -22,8 +22,8 @@ const historyRange = () => {
   return { from: `${y}-${mm}-01`, to: `${y}-${mm}-${String(last).padStart(2, "0")}` };
 };
 const fetchHistory = async (days, range = null) => {
-  if (!desktop) return null;
-  const res = await desktop.history.list(range || days);
+  if (!bridge) return null;
+  const res = await bridge.history.list(range || days);
   return res.ok ? res.data : null;
 };
 
@@ -60,7 +60,7 @@ function renderHistory() {
     $("#history-stats").innerHTML = "";
     histBody.innerHTML = "";
     $("#history-empty").hidden = false;
-    $("#history-empty").textContent = desktop ? "Historie se načítá…" : "Historie je dostupná jen v aplikaci.";
+    $("#history-empty").textContent = bridge ? "Historie se načítá…" : "Historie je dostupná jen v aplikaci.";
       return;
   }
   const s = h.stats;
@@ -144,10 +144,10 @@ $("#hist-date").addEventListener("change", (e) => {
 /** Výsledky tipů a tiketů se na pozadí doplní při otevření Historie a Vyhodnocení (nejvýš jednou za 5 minut, bez hlášení). */
 let lastAutoEvaluate = 0;
 async function autoEvaluate() {
-  if (!desktop || state.busy || Date.now() - lastAutoEvaluate < 5 * 60e3) return;
+  if (!bridge || state.busy || Date.now() - lastAutoEvaluate < 5 * 60e3) return;
   lastAutoEvaluate = Date.now();
   try {
-    const res = await desktop.history.evaluate();
+    const res = await bridge.history.evaluate();
     if (res.ok) { await loadHistory(); await loadTicketHistory(); }
   } catch { /* tiše: výsledky se doplní i při dalším stahování */ }
 }

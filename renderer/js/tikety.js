@@ -160,7 +160,7 @@ function renderTickets() {
   } else if (tk.message) {
     status.innerHTML = `<p class="empty tk-msg${tk.message.error ? " is-error" : ""}">${esc(tk.message.text)}</p>`;
   } else if (!ticketHistory) {
-    status.innerHTML = `<p class="empty tk-msg">${desktop ? "Načítám tikety…" : "Tikety jsou dostupné jen v aplikaci."}</p>`;
+    status.innerHTML = `<p class="empty tk-msg">${bridge ? "Načítám tikety…" : "Tikety jsou dostupné jen v aplikaci."}</p>`;
   } else if (!list.length) {
     status.innerHTML = '<p class="empty tk-msg">Na tento den ještě nejsou tikety. Zvol den a klikni na „Vytvořit tikety (AI)“.</p>';
   } else {
@@ -180,15 +180,15 @@ function renderEvaluation() {
   const list = evTickets();
   $("#ev-stats").innerHTML = tkStatsHtml(list);
   $("#ev-status").innerHTML = !ticketHistory
-    ? `<p class="empty tk-msg">${desktop ? "Načítám tikety…" : "Tikety jsou dostupné jen v aplikaci."}</p>`
+    ? `<p class="empty tk-msg">${bridge ? "Načítám tikety…" : "Tikety jsou dostupné jen v aplikaci."}</p>`
     : list.length ? "" : '<p class="empty tk-msg">V tomto období nejsou žádné uložené tikety. Vytvoř je v záložce Tikety.</p>';
   $("#ev-list").innerHTML = list.map(tkCardHtml).join("");
   renderIcons();
 }
 
 async function loadTicketHistory() {
-  if (!desktop) return;
-  const res = await desktop.tickets.history();
+  if (!bridge) return;
+  const res = await bridge.tickets.history();
   if (res.ok) { ticketHistory = res.data; renderTickets(); renderEvaluation(); renderTkDetail(); }
 }
 
@@ -214,10 +214,10 @@ $$("#ev-range [data-evrange]").forEach((b) => b.addEventListener("click", () => 
   store.set("tk-range", ev.range);
   renderEvaluation();
 }));
-if (desktop) desktop.tickets.onProgress((message) => { tk.step = message; tickBusy(); });
+if (bridge) bridge.tickets.onProgress((message) => { tk.step = message; tickBusy(); });
 
 $("#tk-create").addEventListener("click", async () => {
-  if (!desktop || tk.busy) return;
+  if (!bridge || tk.busy) return;
   if (!geminiKey.has) { openKey(); toast("Nejdřív zadej Gemini API klíč (vlevo dole).", "error"); return; }
   const forDay = tkTargetDay(); // den platí pro to, co se právě žádá, i kdyby se mezitím přepnul filtr
   tk.busy = true;
@@ -228,7 +228,7 @@ $("#tk-create").addEventListener("click", async () => {
   tk.timer = setInterval(tickBusy, 1000);
   $("#tk-create").disabled = true;
   renderTickets();
-  const res = await desktop.tickets.create({ day: tk.day, review: ev.ai && ev.ai.text ? ev.ai.text : "" });
+  const res = await bridge.tickets.create({ day: tk.day, review: ev.ai && ev.ai.text ? ev.ai.text : "" });
   clearInterval(tk.timer);
   tk.busy = false;
   $("#tk-create").disabled = false;
@@ -270,12 +270,12 @@ function renderEvAi(errorText = "") {
 }
 
 $("#ev-ai-run").addEventListener("click", async () => {
-  if (!desktop || ev.aiBusy) return;
+  if (!bridge || ev.aiBusy) return;
   if (!geminiKey.has) { openKey(); renderEvAi("Nejdřív zadej Gemini API klíč (vlevo dole)."); return; }
   ev.aiBusy = true;
   renderEvAi();
   let res;
-  try { res = await desktop.analysis.run(); } catch (err) { res = { ok: false, error: err.message }; }
+  try { res = await bridge.analysis.run(); } catch (err) { res = { ok: false, error: err.message }; }
   ev.aiBusy = false;
   if (res.ok) {
     ev.ai = { text: res.data, at: new Date().toISOString() };

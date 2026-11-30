@@ -11,8 +11,8 @@ function renderKey() {
   $("#key-remove").hidden = !geminiKey.has;
 }
 async function loadKey() {
-  if (!desktop) return;
-  geminiKey.has = await desktop.analysis.hasKey();
+  if (!bridge) return;
+  geminiKey.has = await bridge.analysis.hasKey();
   renderKey();
 }
 function openKey(open = true) {
@@ -27,14 +27,14 @@ document.addEventListener("mousedown", (e) => { if (!keyForm.hidden && !keyForm.
 keyForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const key = $("#key-input").value.trim();
-  if (!key || !desktop) return;
-  const res = await desktop.analysis.setKey(key);
+  if (!key || !bridge) return;
+  const res = await bridge.analysis.setKey(key);
   $("#key-input").value = "";
   if (res.ok) { openKey(false); toast("API klíč je uložený (šifrovaně)."); loadKey(); } else toast(res.error, "error");
 });
 $("#key-remove").addEventListener("click", async () => {
-  if (!desktop) return;
-  await desktop.analysis.setKey("");
+  if (!bridge) return;
+  await bridge.analysis.setKey("");
   toast("API klíč je odebraný.");
   openKey(false);
   loadKey();
@@ -75,15 +75,15 @@ const setupBoard = () => {
 setupBoard();
 
 /* ---------- Desktop (Electron): ovládání okna ---------- */
-if (desktop) {
+if (bridge) {
   document.documentElement.classList.add("is-desktop");
 
-  $('[data-win="minimize"]').addEventListener("click", desktop.minimize);
-  $('[data-win="maximize"]').addEventListener("click", desktop.toggleMaximize);
-  $('[data-win="close"]').addEventListener("click", desktop.close);
+  $('[data-win="minimize"]').addEventListener("click", bridge.minimize);
+  $('[data-win="maximize"]').addEventListener("click", bridge.toggleMaximize);
+  $('[data-win="close"]').addEventListener("click", bridge.close);
 
   const maxBtn = $('[data-win="maximize"]');
-  desktop.onMaximizedChange((maximized) => {
+  bridge.onMaximizedChange((maximized) => {
     maxBtn.setAttribute("aria-label", maximized ? "Obnovit" : "Maximalizovat");
     maxBtn.innerHTML = `<i data-lucide="${maximized ? "copy" : "square"}"></i>`;
     renderIcons();
@@ -92,9 +92,9 @@ if (desktop) {
 
 /* ---------- Diagnostika pro vývojáře: Ctrl + Shift + D zkopíruje do schránky stav zdrojů a ladicí soubory ---------- */
 document.addEventListener("keydown", async (e) => {
-  if (!(e.ctrlKey && e.shiftKey && e.code === "KeyD") || !desktop) return;
+  if (!(e.ctrlKey && e.shiftKey && e.code === "KeyD") || !bridge) return;
   e.preventDefault();
-  const res = await desktop.diagnostics.copy();
+  const res = await bridge.diagnostics.copy();
   if (res.ok) toast(`Diagnostika je zkopírovaná do schránky (${nf1.format(res.data.chars / 1000)} tis. znaků) – vlož ji do zprávy.`);
   else toast(`Diagnostiku se nepodařilo zkopírovat: ${res.error}`, "error");
 });
@@ -147,18 +147,18 @@ function downloadUpdate() {
 updateChip.addEventListener("click", downloadUpdate);
 updateBtn.addEventListener("click", async () => {
   if (updateInfo) { downloadUpdate(); return; }       // novější verze už je známá: druhý klik stáhne
-  if (!desktop) return;
+  if (!bridge) return;
   renderUpdateBtn(true);
-  const res = await desktop.update.check();
+  const res = await bridge.update.check();
   if (res.ok && res.data.available) showUpdate(res.data);
   upToDate = Boolean(res.ok && !res.data.available);
   renderUpdateBtn();
   if (!res.ok) toast(res.error, "error");
   else if (res.data.available) toast(`Je k dispozici verze ${res.data.latest} (máš ${res.data.current}). Klikni na „Stáhnout“.`);
 });
-if (desktop) {
-  desktop.update.onAvailable(showUpdate);
-  desktop.update.get().then(showUpdate).catch(() => {});
+if (bridge) {
+  bridge.update.onAvailable(showUpdate);
+  bridge.update.get().then(showUpdate).catch(() => {});
 } else {
   updateBtn.hidden = true;
 }

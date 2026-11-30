@@ -227,7 +227,7 @@ function detailStatsBody(t, st, charts) {
 
 /** Obsah sekce se statistikami: z mezipaměti, nebo „načítám“ (a načtení se spustí). */
 function detailStatsHtml(t) {
-  if (!desktop) return "";
+  if (!bridge) return "";
   if (!t.sofascoreId) return '<p class="dstats__none">Zápas není spárovaný se SofaScore, statistiky nejsou.</p>';
   const c = detailStats.get(t.sofascoreId);
   if (!c) { loadDetailStats(t); return '<p class="dstats__none">Načítám formu a vzájemné zápasy…</p>'; }
@@ -240,7 +240,7 @@ async function loadDetailStats(t) {
   detailStats.set(t.sofascoreId, { loading: true });
   let entry;
   try {
-    const res = await desktop.tips.stats(t.sofascoreId, t.forebetUrl);
+    const res = await bridge.tips.stats(t.sofascoreId, t.forebetUrl);
     entry = res.ok && res.data.complete ? { data: res.data.stats, charts: res.data.charts } : { error: res.ok ? "chybí údaje o formě" : res.error };
   } catch (err) {
     entry = { error: err.message || String(err) };

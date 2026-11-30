@@ -6,7 +6,7 @@
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const renderIcons = () => window.lucide?.createIcons();
-const desktop = window.desktop;
+const bridge = window.desktop; // pozor: window.desktop z preloadu je nepřepsatelná vlastnost okna, proto se globální proměnná nesmí jmenovat stejně
 
 /* Ukládání nastavení mezi spuštěními (localStorage je v Electronu trvalý). */
 const store = {
@@ -117,7 +117,7 @@ const toast = (message, kind = "") => {
 
 const openExternal = (url) => {
   if (!/^https?:\/\//i.test(url || "")) return;
-  if (desktop) desktop.openExternal(url);
+  if (bridge) bridge.openExternal(url);
   else window.open(url, "_blank", "noopener");
 };
 

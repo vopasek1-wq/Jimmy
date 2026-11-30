@@ -14,14 +14,14 @@ function renderNotice() {
   const warnings = [];
   if (state.error) warnings.push(`Stahování selhalo: ${state.error}`);
   if (state.payload) warnings.push(...state.payload.warnings);
-  if (!desktop) warnings.push("Aplikace neběží v okně Electronu – stahování tipů není k dispozici.");
+  if (!bridge) warnings.push("Aplikace neběží v okně Electronu – stahování tipů není k dispozici.");
   const forebetFailed = state.payload?.statuses?.Forebet?.state === "failed";
   warnEl.hidden = warnings.length === 0;
   if (!warnings.length) { setWarnOpen(false); warnPop.innerHTML = ""; return; }
   $("#warn-count").textContent = warnings.length > 1 ? String(warnings.length) : "";
   warnBtn.title = warnings.length === 1 ? warnings[0] : `${warnings.length} upozornění`;
   warnPop.innerHTML = `<ul>${warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>
-    ${forebetFailed && desktop ? '<button class="btn btn--ghost btn--sm" type="button" data-act="verify" title="Otevře okno, ve kterém projdeš ověřením Cloudflare"><i data-lucide="shield-check"></i>Ověřit Forebet</button>' : ""}`;
+    ${forebetFailed && bridge ? '<button class="btn btn--ghost btn--sm" type="button" data-act="verify" title="Otevře okno, ve kterém projdeš ověřením Cloudflare"><i data-lucide="shield-check"></i>Ověřit Forebet</button>' : ""}`;
   renderIcons();
 }
 
@@ -88,10 +88,10 @@ const setBusy = (busy, message = "") => {
 };
 
 async function refresh({ verify = false } = {}) {
-  if (state.busy || !desktop) return;
+  if (state.busy || !bridge) return;
   setBusy(true, verify ? "Otevírám Forebet…" : "Připravuji stahování…");
   try {
-    const res = await (verify ? desktop.tips.verifyForebet() : desktop.tips.refresh());
+    const res = await (verify ? bridge.tips.verifyForebet() : bridge.tips.refresh());
     if (res.ok) {
       state.payload = res.data;
       state.error = null;
@@ -109,4 +109,4 @@ async function refresh({ verify = false } = {}) {
 }
 refreshBtn.addEventListener("click", () => refresh());
 
-if (desktop) desktop.tips.onProgress((message) => { if (state.busy) showProgress(message); });
+if (bridge) bridge.tips.onProgress((message) => { if (state.busy) showProgress(message); });
