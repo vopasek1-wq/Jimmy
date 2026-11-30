@@ -94,7 +94,7 @@ function renderHistory() {
     const ov = postponed ? { icon: "clock", text: "Odloženo" } : OUTCOME_VIEW[t.outcome];
     const outcome = ov
       ? `<span class="outcome outcome--${postponed ? "void" : t.outcome}"><i data-lucide="${ov.icon}"></i>${ov.text}</span>`
-      : '<span class="outcome outcome--none">—</span>';
+      : `<span class="outcome outcome--none"${t.resultNote ? ` title="${esc(t.resultNote)}"` : ""}>—</span>`;
     const sel = t.id === state.hselected;
     return `<tr class="trow${t.outcome ? ` is-${t.outcome}` : ""}${sel ? " is-selected" : ""}" data-key="${esc(t.id)}" tabindex="${sel ? 0 : -1}" aria-selected="${sel}">
       <td class="c-time">${esc(fmtKickoff(t.kickoff))}</td>

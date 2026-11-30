@@ -265,6 +265,8 @@ function fillDetail(box, matchEl, t, emptyHtml) {
   if (t.outcome) {
     const names = { win: "Výhra", loss: "Prohra", void: "Vráceno" };
     facts.push(["Výsledek", `${names[t.outcome] || t.outcome}${t.outcomeSource && t.outcomeSource !== "manual" ? " (automaticky)" : ""}`]);
+  } else if (t.resultNote) {
+    facts.push(["Bez výsledku", t.resultNote]);   // proč se výsledek zatím nenašel
   }
   const hi = state.limits.highProbability;
   const val = valueOf(t);

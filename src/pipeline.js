@@ -367,23 +367,28 @@ async function updateResults(db, http, { progress = () => {}, maxAgeDays = 14, n
     let fin = null; // { via, homeScore, awayScore, stats: async () => { corners, yellowCards } }
     let cancelled = false;
     const reasons = [];
+    const notes = [];   // totéž stručně a česky pro uživatele (zobrazí se u tipu bez výsledku)
     if (!ev) {
+      notes.push("zápas se na SofaScore nenašel");
       reasons.push(league && league.sofascoreId ? `zápas na SofaScore nenalezen – ${client.describeMiss(league.sofascoreId, t.home, t.away, t.kickoff)}` : "soutěž nemá ID na SofaScore");
     } else if (ev.cancelled) {
       cancelled = true;
     } else if (ev.status !== FINISHED || ev.homeScore === null || ev.awayScore === null) {
       reasons.push(`SofaScore: stav ${ev.status || "neznámý"}, skóre ${ev.homeScore ?? "–"}:${ev.awayScore ?? "–"}`);
+      notes.push(`SofaScore: zápas ${ev.status === "live" ? "se právě hraje" : ev.status === "upcoming" ? "ještě nezačal" : "nemá konečný výsledek"}`);
     } else {
       fin = { via: "SofaScore", homeScore: ev.homeScore, awayScore: ev.awayScore, stats: () => client.matchStats(ev.id) };
     }
     if (!fin && !cancelled && t.url && /^https?:\/\/[^/]*scores24\./.test(t.url)) {
       const r = await scores24Result(t.url);
-      if (r && r.error) reasons.push(`Scores24: ${r.error}`);
-      else if (!r) reasons.push("Scores24: stránka zápasu nemá data");
+      if (r && r.error) { reasons.push(`Scores24: ${r.error}`); notes.push("Scores24 je nedostupná"); }
+      else if (!r) { reasons.push("Scores24: stránka zápasu nemá data"); notes.push("Scores24 nemá data zápasu"); }
       else if (r.status === "cancelled") cancelled = true;
       else if (r.status === "finished" && r.homeScore !== null && r.awayScore !== null) {
         fin = { via: "Scores24", homeScore: r.homeScore, awayScore: r.awayScore, stats: async () => r.stats };
-      } else reasons.push(`Scores24: ${r.statusName || r.status}`);
+      } else { reasons.push(`Scores24: ${r.statusName || r.status}`); notes.push(`Scores24: zápas ${r.status === "live" ? "se právě hraje" : "ještě neskončil"}`); }
+    } else if (!fin && !cancelled && !ev) {
+      notes.push("tip nemá odkaz na Scores24");
     }
     if (cancelled) { // odložený nebo zrušený zápas: sázka se vrací (tiket ho vyjme z kurzu), v tabulce stojí „Odloženo“
       if (t.status !== "postponed") db.setPostponed(t.id);
@@ -391,7 +396,7 @@ async function updateResults(db, http, { progress = () => {}, maxAgeDays = 14, n
       continue;
     }
     if (!fin) {
-      if (needsOutcome) { skipped += 1; why(t, reasons.join(" | ")); }
+      if (needsOutcome) { skipped += 1; why(t, reasons.join(" | ")); db.setResultNote(t.id, notes.join("; ")); }
       continue;
     }
     if (t.homeScore !== fin.homeScore || t.awayScore !== fin.awayScore || t.status !== FINISHED) db.setScore(t.id, fin.homeScore, fin.awayScore); // konečné skóre přepíše i zastaralé průběžné
@@ -401,6 +406,7 @@ async function updateResults(db, http, { progress = () => {}, maxAgeDays = 14, n
     const outcome = evaluate(t.tipCode, fin.homeScore, fin.awayScore, stats);
     if (outcome === null) {
       skipped += 1;
+      db.setResultNote(t.id, stats && !stats[statKind[1] === "C" ? "corners" : "yellowCards"] ? `${fin.via} nemá počty ${statKind[1] === "C" ? "rohů" : "žlutých karet"} tohoto zápasu` : "tento typ sázky se automaticky nevyhodnocuje");
       why(t, stats && !stats[statKind[1] === "C" ? "corners" : "yellowCards"] ? `${fin.via} nemá počty ${statKind[1] === "C" ? "rohů" : "žlutých karet"} tohoto zápasu (skóre ${fin.homeScore}:${fin.awayScore})` : `trh ${t.tipCode} nelze vyhodnotit automaticky (skóre ${fin.homeScore}:${fin.awayScore})`);
       continue;
     }

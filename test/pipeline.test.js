@@ -368,6 +368,34 @@ test("updateResults: nedostupná Scores24 neshodí vyhodnocení, důvod je v lad
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test("updateResults: tip bez výsledku dostane stručný důvod, který zmizí, jakmile se výsledek najde", async () => {
+  const db = memDb();
+  const ko = new Date(Date.now() - 5 * 3600e3);
+  const ts = Math.floor(ko.getTime() / 1000);
+  db.saveRun(okResult([
+    mk({ home: "Brentford", away: "Fulham", tipCode: "1", kickoff: ko, sofascoreId: 78 }),                 // běží
+    mk({ home: "Leeds", away: "Burnley", tipCode: "1", kickoff: ko, sofascoreId: null }),                  // nikde není, bez odkazu na Scores24
+    mk({ home: "Hull City", away: "Ipswich Town", tipCode: "OTHER:Neznámý trh", kickoff: ko, sofascoreId: 77 }), // skončil, trh neumíme
+  ]));
+  let live = true;
+  const http = { getJson: async (url) => {
+    if (/\/event\/78$/.test(url)) return { event: sofaEvent(78, "Brentford", "Fulham", ts, live ? "inprogress" : "finished", 1, 1) };
+    if (/\/event\/77$/.test(url)) return { event: sofaEvent(77, "Hull City", "Ipswich Town", ts, "finished", 2, 0) };
+    return { events: [] };
+  } };
+  await updateResults(db, http);
+  const note = (home) => db.history().find((x) => x.home === home).resultNote;
+  assert.equal(note("Brentford"), "SofaScore: zápas se právě hraje");
+  assert.match(note("Leeds"), /zápas se na SofaScore nenašel; tip nemá odkaz na Scores24/);
+  assert.equal(note("Hull City"), "tento typ sázky se automaticky nevyhodnocuje");
+  live = false;
+  const stamp = db.history().find((x) => x.home === "Brentford");
+  db.setResultNote(stamp.id, "stará poznámka");
+  await updateResults(db, http, { now: new Date(Date.now() + 3600e3) });
+  const after = db.history().find((x) => x.home === "Brentford");
+  assert.deepEqual([after.outcome, after.resultNote], ["loss", ""]);   // vyhodnoceno → poznámka pryč
+});
+
 test("updateResults: odložený zápas dostane stav „postponed“ a vrácenou sázku, příště se už nezjišťuje", async () => {
   const db = memDb();
   const ko = new Date(Date.now() - 5 * 3600e3);

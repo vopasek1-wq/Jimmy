@@ -29,6 +29,7 @@ function serializeTip(t) {
     oddsEstimated: Boolean(t.oddsEstimated), sources: t.sources,
     status: t.status, homeScore: t.homeScore ?? null, awayScore: t.awayScore ?? null,
     url: t.url || "", forebetUrl: t.forebetUrl || "", sofascoreUrl: t.sofascoreUrl || "", outcome: t.outcome ?? null, outcomeSource: t.outcomeSource ?? null,
+    resultNote: t.resultNote || "",
   };
 }
 

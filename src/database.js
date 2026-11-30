@@ -104,7 +104,7 @@ function rowToTip(r) {
     probability: r.probability, odds: r.odds, oddsEstimated: Boolean(r.odds_estimated),
     sources: r.sources.split("|"), probForebet: r.prob_forebet, probSource: r.prob_source || "Scores24", forebetUrl: r.forebet_url || "", status: r.status,
     homeScore: r.home_score, awayScore: r.away_score, url: r.url, sofascoreUrl: r.sofascore_url,
-    sofascoreId: r.sofascore_id, outcome: r.outcome, outcomeSource: r.outcome_source,
+    sofascoreId: r.sofascore_id, outcome: r.outcome, outcomeSource: r.outcome_source, resultNote: r.result_note || "",
   };
 }
 
@@ -118,6 +118,7 @@ class Database {
     const columns = this.db.prepare("PRAGMA table_info(tips)").all().map((c) => c.name);
     if (!columns.includes("prob_source")) this.db.exec("ALTER TABLE tips ADD COLUMN prob_source TEXT");
     if (!columns.includes("forebet_url")) this.db.exec("ALTER TABLE tips ADD COLUMN forebet_url TEXT");
+    if (!columns.includes("result_note")) this.db.exec("ALTER TABLE tips ADD COLUMN result_note TEXT"); // proč tip nemá výsledek
     this._upgradeUnknownMarkets();
     this._dropWomens();
   }
@@ -222,8 +223,13 @@ class Database {
     this.db.prepare("UPDATE tips SET status='postponed', updated_at=? WHERE id=?").run(new Date().toISOString(), tipId);
   }
 
+  /** Stručný důvod, proč tip zatím nemá výsledek (zobrazí se u tipu); prázdný text poznámku smaže. */
+  setResultNote(tipId, note) {
+    this.db.prepare("UPDATE tips SET result_note=? WHERE id=?").run(note || null, tipId);
+  }
+
   setOutcome(tipId, outcome, source = "manual") {
-    this.db.prepare("UPDATE tips SET outcome=?, outcome_source=?, updated_at=? WHERE id=?")
+    this.db.prepare("UPDATE tips SET outcome=?, outcome_source=?, result_note=NULL, updated_at=? WHERE id=?")
       .run(outcome, outcome ? source : null, new Date().toISOString(), tipId);
   }
 

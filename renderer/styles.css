@@ -587,6 +587,7 @@ i[data-lucide],
 .outcome--loss { color: var(--red); }
 .outcome--void { color: var(--text-2); }
 .outcome--none { color: var(--faint); }
+.outcome--none[title] { cursor: help; }
 
 /* ---------- Oznámení ---------- */
 .toast {
