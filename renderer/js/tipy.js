@@ -273,7 +273,7 @@ function fillDetail(box, matchEl, t, emptyHtml) {
   const kpis = [
     stat(fmtPct(t.probability), "Pravděpodobnost", "stat--accent"),
     stat(t.odds ? nf2.format(t.odds) : "–", t.oddsEstimated ? "Kurz (odhad)" : "Kurz"),
-    stat(fmtValue(val), "Value", val === null ? "" : val > 0 ? "stat--pos" : val < 0 ? "stat--neg" : ""),
+    stat(fmtValue(val), "Výhoda", val === null ? "" : val > 0 ? "stat--pos" : val < 0 ? "stat--neg" : ""),
   ].join("");
   const links = [["scores24", "Scores24", t.url], ["forebet", "Forebet", t.forebetUrl], ["sofascore", "SofaScore", t.sofascoreUrl]]
     .map(([act, name, url]) => `<button class="btn btn--ghost btn--sm" type="button" data-act="${act}"${url ? "" : ` disabled title="${name}: zápas nenalezen"`}><i data-lucide="external-link"></i>${name}</button>`).join("");

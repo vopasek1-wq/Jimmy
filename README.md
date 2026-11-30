@@ -85,9 +85,9 @@ skončené jsou ztlumené.
 * Když Forebet doporučí výsledek s pravděpodobností nad 60 %, který Scores24 nemá, přidá se jako samostatný
   tip se zdrojem „Forebet“.
 
-### Sloupec Value
+### Sloupec Výhoda (dřív Value)
 
-**Value** = odhadovaná pravděpodobnost (Scores24, popř. Forebet) minus pravděpodobnost odvozená z kurzu (1 / kurz),
+**Výhoda** = odhadovaná pravděpodobnost (Scores24, popř. Forebet) minus pravděpodobnost odvozená z kurzu (1 / kurz),
 v procentních bodech; kladné je zeleně, záporné červeně. U odhadnutého kurzu (`~`) se neukazuje (je z pravděpodobnosti
 dopočítaný, rozdíl by nic neříkal). Protože „Pravděp.“ ze Scores24 není kalibrovaná pravděpodobnost, jde o orientační
 ukazatel, ne záruku výhodné sázky.
@@ -121,7 +121,7 @@ Výsledky zápasů se ze SofaScore zjišťují samy (při každém stahování t
 Zvolíš den (Dnes / Zítra) a klikneš na **Vytvořit tikety (AI)** – počet tipů ani tiketů se nezadává, určí je Gemini. Postup:
 
 1. **Statistiky ze SofaScore.** Z tipů v Přehledu se vezmou ty, které ještě nezačaly a mají **skutečný** kurz (ne odhadnutý; nejvýš 20 nejlepších
-   podle pravděpodobnosti a Value). Ke každému zápasu aplikace sama stáhne ze SofaScore formu obou týmů (posledních 5 zápasů), vzájemné zápasy
+   podle pravděpodobnosti a Výhody). Ke každému zápasu aplikace sama stáhne ze SofaScore formu obou týmů (posledních 5 zápasů), vzájemné zápasy
    (H2H), střeleckou produktivitu (góly na zápas), domácí výkonnost domácího a venkovní výkonnost hostujícího týmu a zranění/absence hráčů.
    Zápasy, které ještě nemají přiřazená data ze SofaScore, si aplikace při vytváření tiketů najde a stáhne sama (nalezené si uloží i do Přehledu); zápas, ke kterému se statistiky přesto nepodaří získat, se do tiketů nedostane. Průběh a uplynulý čas jsou vidět v okně
    (celé to trvá obvykle do dvou minut). Podrobnosti o tom, co se stáhlo, jsou v souboru `ladeni\tikety-statistiky.txt` ve složce dat aplikace.
