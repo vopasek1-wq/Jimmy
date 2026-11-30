@@ -78,14 +78,22 @@ function replaceScript({ pid, from, to }) {
     "$ErrorActionPreference = 'SilentlyContinue'",
     `$from = ${psQuote(from)}`,
     `$to = ${psQuote(to)}`,
+    "$log = Join-Path (Split-Path $from) 'update.log'",
+    "function Log($m) { Add-Content -LiteralPath $log -Value (\"{0:HH:mm:ss} {1}\" -f (Get-Date), $m) }",
+    "Set-Content -LiteralPath $log -Value ''",
+    `Log \"start, čekám na proces ${Number(pid)}; z: $from; do: $to\"`,
     `Wait-Process -Id ${Number(pid)} -Timeout 60`,
+    "Log 'aplikace skončila'",
     "Unblock-File -LiteralPath $from",
     "$ok = $false",
     "for ($i = 0; $i -lt 60 -and -not $ok; $i++) {",
-    "  try { Copy-Item -LiteralPath $from -Destination $to -Force -ErrorAction Stop; $ok = $true } catch { Start-Sleep -Milliseconds 500 }",
+    "  try { Copy-Item -LiteralPath $from -Destination $to -Force -ErrorAction Stop; $ok = $true } catch { $err = $_.Exception.Message; Start-Sleep -Milliseconds 500 }",
     "}",
     // soubor stažený aplikací nemá značku „z internetu“ (Windows by jinak ukázalo varování); Unblock-File ji pro jistotu odstraní
-    "if ($ok) { Unblock-File -LiteralPath $to; Remove-Item -LiteralPath $from -Force; Start-Process -FilePath $to } else { Unblock-File -LiteralPath $from; Start-Process -FilePath $from }",
+    "if ($ok) { Log 'soubor přepsán'; Unblock-File -LiteralPath $to; Remove-Item -LiteralPath $from -Force; $run = $to } else { Log \"přepsání se nepovedlo: $err\"; $run = $from }",
+    "try { Start-Process -FilePath $run -WorkingDirectory (Split-Path $run) -ErrorAction Stop; Log \"spuštěno: $run\" }",
+    // nejde-li program spustit (blokuje ho systém), otevře se aspoň složka s ním, ať je vidět, co se stalo
+    "catch { Log \"spuštění se nepovedlo: $($_.Exception.Message)\"; Start-Process explorer.exe -ArgumentList \"/select,`\"$run`\"\" }",
   ].join("\r\n");
 }
 
