@@ -110,6 +110,7 @@ function rowToTip(r) {
     sources: r.sources.split("|"), probForebet: r.prob_forebet, probSource: r.prob_source || "Scores24", forebetUrl: r.forebet_url || "", status: r.status,
     homeScore: r.home_score, awayScore: r.away_score, url: r.url, sofascoreUrl: r.sofascore_url,
     sofascoreId: r.sofascore_id, outcome: r.outcome, outcomeSource: r.outcome_source, resultNote: r.result_note || "",
+    resultCheckedAt: r.result_checked_at ? new Date(r.result_checked_at) : null,
   };
 }
 
@@ -123,6 +124,7 @@ class Database {
     const columns = this.db.prepare("PRAGMA table_info(tips)").all().map((c) => c.name);
     if (!columns.includes("prob_source")) this.db.exec("ALTER TABLE tips ADD COLUMN prob_source TEXT");
     if (!columns.includes("forebet_url")) this.db.exec("ALTER TABLE tips ADD COLUMN forebet_url TEXT");
+    if (!columns.includes("result_checked_at")) this.db.exec("ALTER TABLE tips ADD COLUMN result_checked_at TEXT"); // kdy se naposledy hledal výsledek
     if (!columns.includes("result_note")) this.db.exec("ALTER TABLE tips ADD COLUMN result_note TEXT"); // proč tip nemá výsledek
     this._upgradeUnknownMarkets();
     this._dropWomens();
@@ -226,6 +228,16 @@ class Database {
   /** Odložený nebo zrušený zápas: stav „postponed“ (v tabulce „Odloženo“). */
   setPostponed(tipId) {
     this.db.prepare("UPDATE tips SET status='postponed', updated_at=? WHERE id=?").run(new Date().toISOString(), tipId);
+  }
+
+  /** Zapíše, že se výsledek tipu právě hledal (řídí, jak často se hledání opakuje). */
+  setResultChecked(tipId, when = new Date()) {
+    this.db.prepare("UPDATE tips SET result_checked_at=? WHERE id=?").run(when.toISOString(), tipId);
+  }
+
+  /** Smaže časy posledního hledání (po spuštění aplikace se všechno zkusí znovu). */
+  clearResultChecks() {
+    this.db.exec("UPDATE tips SET result_checked_at=NULL");
   }
 
   /** Stručný důvod, proč tip zatím nemá výsledek (zobrazí se u tipu); prázdný text poznámku smaže. */

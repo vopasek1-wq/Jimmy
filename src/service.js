@@ -37,6 +37,7 @@ function serializeTip(t) {
 class TipService {
   constructor({ dbFile, http, browser }) {
     this.db = new Database(dbFile);
+    this.db.clearResultChecks();                                               // po startu se výsledky zkusí najít znovu (aplikace mohla dostat opravu)
     restoreAliases(this.db.learnedAliases());                                  // názvy týmů, které se aplikace dřív naučila
     onLearn(({ key, target }) => this.db.saveAlias(key, target));              // a každý nový se uloží
     this.dataDir = path.dirname(dbFile);

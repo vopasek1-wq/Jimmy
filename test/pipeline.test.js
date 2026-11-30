@@ -404,6 +404,28 @@ test("databáze: naučené názvy týmů se ukládají a čtou", () => {
   assert.deepEqual(db.learnedAliases().map(({ key, target }) => [key, target]), [["ocpam", "olympique charleville prix"]]);
 });
 
+test("updateResults: nenalezený tip se znovu hledá postupně řidčeji (podle stáří), po startu hned", async () => {
+  const db = memDb();
+  const t0 = new Date(Date.now());
+  const ko = new Date(t0.getTime() - 30 * 3600e3);                       // zápas před 30 h, nikde není
+  db.saveRun(okResult([mk({ home: "Leeds", away: "Burnley", tipCode: "1", kickoff: ko, sofascoreId: null })]));
+  let requests = 0;
+  const http = { getJson: async () => { requests += 1; return { events: [] }; } };
+  const at = (hours) => new Date(t0.getTime() + hours * 3600e3);
+  await updateResults(db, http, { now: t0 });
+  const first = requests;
+  assert.ok(first > 0);
+  await updateResults(db, http, { now: at(1) });                         // 31 h po zápase: hledá se jednou za 6 h
+  await updateResults(db, http, { now: at(5) });
+  assert.equal(requests, first);
+  await updateResults(db, http, { now: at(7) });                         // po 6 h znovu
+  assert.ok(requests > first);
+  const second = requests;
+  db.clearResultChecks();                                                // restart aplikace
+  await updateResults(db, http, { now: at(7.1) });
+  assert.ok(requests > second);
+});
+
 test("updateResults: odložený zápas dostane stav „postponed“ a vrácenou sázku, příště se už nezjišťuje", async () => {
   const db = memDb();
   const ko = new Date(Date.now() - 5 * 3600e3);

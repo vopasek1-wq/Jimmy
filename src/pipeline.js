@@ -327,6 +327,18 @@ function settleFinished(db) {
 }
 
 /**
+ * Za jak dlouho se má znovu hledat výsledek tipu, který se napoprvé nenašel (podle stáří zápasu): zpočátku často, protože zápas může
+ * právě končit, později řídce – zápas, který se nenašel za den, se nejspíš nenajde ani za hodinu a každé hledání stojí několik dotazů.
+ */
+function recheckAfterMs(ageMs) {
+  const HOUR = 3600e3;
+  if (ageMs < 6 * HOUR) return 5 * 60e3;
+  if (ageMs < 24 * HOUR) return HOUR;
+  if (ageMs < 72 * HOUR) return 6 * HOUR;
+  return 24 * HOUR;
+}
+
+/**
  * Doplní výsledky skončených zápasů podle SofaScore. Vrací {done, message}. Vyhodnocují se jen tipy bez
  * výsledku, jejichž zápas začal před více než 3 hodinami a nejsou starší než `maxAgeDays`. Ručně zadané
  * výsledky se nikdy nepřepisují (ty už výsledek mají). Neznámé trhy a čtvrtinové linie zůstávají ručně.
@@ -337,7 +349,8 @@ async function updateResults(db, http, { progress = () => {}, maxAgeDays = 14, n
   const before = new Date(now.getTime() - 100 * 60 * 1000); // zápas netrvá míň než ~100 min; skončení potvrdí SofaScore
   const byId = new Map();
   for (const t of [...db.pendingResults(before), ...db.needScores(before)]) byId.set(t.id, t); // bez výsledku, nebo bez skóre
-  const pending = [...byId.values()].filter((t) => localDate(t.kickoff) >= cutoff);
+  const pending = [...byId.values()].filter((t) => localDate(t.kickoff) >= cutoff
+    && !(t.resultCheckedAt && now - t.resultCheckedAt < recheckAfterMs(now - t.kickoff)));   // nedávno hledané a nenalezené tipy se zatím přeskočí
   if (!pending.length) return settled ? { done: settled, message: `Vyhodnoceno ${settled} tipů.` } : { done: 0, message: "Žádné tipy nečekají na vyhodnocení." };
 
   progress("SofaScore: zjišťuji výsledky zápasů…");
@@ -356,6 +369,7 @@ async function updateResults(db, http, { progress = () => {}, maxAgeDays = 14, n
     return s24Cache.get(url);
   };
   for (const t of pending) {
+    db.setResultChecked(t.id, now);
     const league = config.leagueByKey(t.leagueKey);
     const needsOutcome = t.outcome === null;
     // Tip, který už byl spárovaný se zápasem na SofaScore, se najde přímo podle ID (nezávisle na názvech týmů a soutěži); jinak podle týmů a času.
