@@ -52,7 +52,7 @@ const WORDS = [
   [/\bboth teams to score\b/gi, "Oba týmy dají gól"], [/\btotal goals\b/gi, "góly celkem"], [/\btotal corners\b/gi, "rohy celkem"],
   [/\btotal yellow cards\b/gi, "žluté karty celkem"], [/\btotal cards\b/gi, "karty celkem"],
   [/\bover\b/gi, "více než"], [/\bunder\b/gi, "méně než"], [/\bhandicap\b/gi, "handicap"],
-  [/\bcorners\b/gi, "rohů"], [/\bcards\b/gi, "karet"], [/\bdraw no bet\b/gi, "sázka bez remízy"], [/\bdraw\b/gi, "remíza"],
+  [/\byellow cards?\b/gi, "žlutých karet"], [/\bcorners\b/gi, "rohů"], [/\bcards\b/gi, "karet"], [/\btotal\b/gi, "celkem"], [/\bdraw no bet\b/gi, "sázka bez remízy"], [/\bdraw\b/gi, "remíza"],
   [/\bhalf\b/gi, "poločas"], [/\b1st\b/gi, "1."], [/\b2nd\b/gi, "2."],
 ];
 const STAT_CS = { corners: ["roh", "rohy", "rohů"], "yellow cards": ["žlutou kartu", "žluté karty", "žlutých karet"], cards: ["kartu", "karty", "karet"] };
@@ -102,7 +102,7 @@ const STAT_KINDS = {
 };
 const STAT_RES = [
   /^(?:(.+?)\s+)?total (corners|yellow cards)\s+(over|under)\s*\(\s*([\d.,]+)\s*\)$/i,            // „Total corners Over (9,5)“, „Liverpool Total yellow cards Under (1,5)“
-  /^(corners?|yellow cards?)\s*(?:-\s*(.+?)\s+)?(?:total\s+)?(over|under)\s*\(\s*([\d.,]+)\s*\)$/i, // „Corners - Liverpool Total Over (5.5)“
+  /^(corners?|yellow cards?)\s*(?:-\s*(?!\s)(?!total\s+(?:over|under)\b)(.+?)\s+|-\s*)?(?:total\s+)?(over|under)\s*\(\s*([\d.,]+)\s*\)$/i, // „Corners - Liverpool Total Over (5.5)“
 ];
 
 /** Rohy / žluté karty celkem nebo jednoho týmu; tým, který nesedí na domácí ani hosty → null (zůstane jako OTHER). */

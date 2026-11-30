@@ -175,6 +175,10 @@ test("žluté karty: kód, popisek a vyhodnocení z počtů v podrobnostech záp
   assert.deepEqual(n("Total yellow cards Over (4,5)"), { code: "YO4.5", labelCs: "Více než 4,5 žlutých karet" });
   assert.deepEqual(n("Yellow cards - Manchester United Total Under (1.5)"), { code: "YAU1.5", labelCs: "Manchester United: méně než 1,5 žlutých karet" });
   assert.equal(n("Liverpool Total yellow cards Over (2)").labelCs, "Liverpool: více než 2 žluté karty");
+  assert.deepEqual(n("Yellow cards - Total Over (3.5)"), { code: "YO3.5", labelCs: "Více než 3,5 žlutých karet" });   // takhle ho píše Scores24
+  assert.deepEqual(n("Corners - Total Under (9,5)"), { code: "CU9.5", labelCs: "Méně než 9,5 rohů" });
+  assert.equal(n("Yellow cards - Liverpool Total Over (1.5)").code, "YHO1.5");
+  assert.equal(normalizePick("Yellow cards - Foo Handicap (1.5)", "A", "B").labelCs, "Žlutých karet - Foo handicap (1.5)");   // neznámé: aspoň přeloženo
   assert.ok(n("Total cards Over (4,5)").code.startsWith("OTHER:"));                  // „karty“ bez upřesnění je nejednoznačné (žluté + červené?)
   const yc = (home, away) => ({ yellowCards: { home, away }, corners: { home: 99, away: 99 } });
   assert.equal(evaluate("YO4.5", 1, 0, yc(3, 2)), "win");
