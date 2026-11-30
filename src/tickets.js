@@ -124,7 +124,7 @@ function buildTicketPrompt(candidates, stats, { calibration = null, ticketResult
     + `- U každého zápasu, který v žádném tiketu není, uveď v poli "vynechane" jeho id a důvod (nejvýš 12 slov, např. „forma hostů tip nepodporuje“, „chybí údaje o H2H i zraněních“).\n`
     + `- Piš česky.\n`
     + `- Pokud žádný tiket pravidla nesplňuje, vrať prázdné pole "tikety" a v "poznamka" stručně napiš proč.\n\n`
-    + `${calibrationLine(calibration, ticketResults)} Pravděpodobnost v nabídce je odhad zdroje, ne kalibrovaná šance.${lessons ? ` Poučení z mého posledního slovního vyhodnocení tiketů (zkráceně): ${lessons} Pravidla z toho ber jako omezení při výběru zápasů i při skládání tiketů; odchyl se od nich jen tehdy, když jim statistiky zápasu v nabídce jasně odporují.` : ""}\n\n`
+    + `${calibrationLine(calibration, ticketResults)} Pravděpodobnost v nabídce je odhad zdroje, ne kalibrovaná šance.${lessons ? ` Poučení z mého posledního slovního vyhodnocení tiketů (zkráceně): ${lessons} Pravidla z toho ber jako priority, ne jako zákazy: slabší skupiny zařazuj jen s oporou SILNÁ a až po lepších tipech, celé soutěže ani typy tipů nevylučuj; kdyby po jejich použití nezbylo dost tipů, vyber nejlepší dostupné. Od pravidel se odchyl, když jim statistiky zápasu v nabídce jasně odporují.` : ""}\n\n`
     + `NABÍDKA SE STATISTIKAMI (JSON): ${JSON.stringify(rows)}\n\n`
     + `Odpověz POUZE JSON podle tohoto tvaru (česky, bez dalšího textu):\n`
     + `{"tikety":[{"nazev":"Tiket 1","jistota":"vysoka|stredni|nizsi","shrnuti":"1 věta","tipy":[{"id":"id zápasu z nabídky","zduvodneni":"1–2 věty k tomuto zápasu"}]}],"vynechane":[{"id":"t2","duvod":"max. 12 slov"}],"poznamka":""}`;

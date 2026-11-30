@@ -123,10 +123,10 @@ function buildTicketsPrompt(settled, { groups = null, calibration = null } = {})
   const data = ticketsForAnalysis(settled);
   const statistiky = {};
   if (groups && groups.celkem && groups.celkem.n) {
-    statistiky.tikety_podle_poctu_zapasu = groups.podle_poctu_zapasu;
-    statistiky.tikety_podle_jistoty = groups.podle_jistoty;
+    statistiky.tikety_podle_poctu_zapasu = groups.podle_poctu_zapasu;   // štítek „jistota“ tiketu dává AI při tvorbě, proto se z něj pravidla neodvozují
   }
   if (calibration) {
+    if (calibration.overall && calibration.overall.n) statistiky.vsechny_tipy = { n: calibration.overall.n, odhad_pct: calibration.overall.predicted, skutecnost_pct: calibration.overall.actual };
     const types = statRows(calibration.markets);
     const leagues = statRows(calibration.leagues);
     if (types.length) statistiky.tipy_podle_typu = types;
@@ -137,7 +137,8 @@ function buildTicketsPrompt(settled, { groups = null, calibration = null } = {})
     + `zisk = výhra − vklad při vkladu 1 na tiket, jedna prohra shodí celý tiket, vrácený zápas se z kurzu vyjme; u každého tipu je výsledek, skóre a původní zdůvodnění z AI):\n\n${JSON.stringify(data)}${stats}\n\n`
     + "Napiš velmi stručné slovní vyhodnocení jen ve dvou částech s krátkým nadpisem v **tučně** (bez úvodu a bez shrnutí „jak tikety dopadly“): "
     + "1) **Co nefunguje** – 3 až 4 odrážky, každá nejvýš 30 slov: skupina (typ tipu, soutěž, počet zápasů na tiketu, jistota, pásmo kurzu), které to nevychází, s čísly (odhad × skutečnost, n); konkrétní zápas uveď nejvýš jednou jako příklad v závorce. "
-    + "2) **Pravidla pro nové tikety** – 4 až 6 odrážek, každá nejvýš 35 slov: konkrétní, ověřitelné pravidlo pro výběr tipů a skládání tiketů (např. „tipy typu X zařazuj jen při podpoře SILNÁ“, „nejvýš N zápasy na tiket“, „nekombinuj do kurzu nad K“) a hned za ním krátké zdůvodnění s čísly („protože skutečnost 40 % při odhadu 70 %, n = 8“); každé musí vycházet z čísel ve STATISTIKÁCH nebo z opakovaného vzoru v tiketech. "
+    + "2) **Pravidla pro nové tikety** – 4 až 6 odrážek, každá nejvýš 35 slov: konkrétní pravidlo pro výběr tipů a skládání tiketů a hned za ním krátké zdůvodnění s čísly („protože skutečnost 40 % při odhadu 70 %, n = 8“). Pravidla jsou PRIORITY, ne zákazy: piš „preferuj…“, „zařazuj jen při podpoře SILNÁ…“, „až po…“, nikdy „vyloučit celou soutěž nebo typ tipu“. "
+    + "Skupinu hodnoť vůči všem tipům dohromady (vsechny_tipy.skutecnost_pct), ne vůči odhadu zdroje: odhady zdroje jsou obvykle nadsazené u všech skupin zároveň, to uveď jednou v části Co nefunguje a nepiš kvůli tomu pravidlo proti každé skupině. Slabá je skupina, která je výrazně pod průměrem všech tipů (s n alespoň 10); nejlepší skupiny doporuč jako přednostní. Pravidla nesmí dohromady vyřadit většinu nabídky a nesmí se odvolávat na štítek „jistota“ tiketů. "
     + "Nevymýšlej příčiny, které z dat nevyplývají, a o skupině s méně než 3 tipy nic netvrď. Nepiš obecná varování ani upozornění (riziko ztráty, limity sázení, malý vzorek). Odrážky začínej „- “.";
 }
 

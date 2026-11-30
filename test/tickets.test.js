@@ -78,7 +78,7 @@ test("buildTicketPrompt: poučení ze slovního vyhodnocení jde do zadání, je
   const c = candidatesFrom([at(2), at(3)], { now: NOW });
   const p = buildTicketPrompt(c, {}, { calibration: null, review: REVIEW, now: NOW });
   assert.ok(p.includes("Poučení z mého posledního slovního vyhodnocení tiketů (zkráceně): Co je špatně: Všechny tikety měly charakter AKO"));
-  assert.ok(p.includes("Pravidla z toho ber jako omezení při výběru zápasů"));
+  assert.ok(p.includes("Pravidla z toho ber jako priority, ne jako zákazy"));
   assert.ok(!buildTicketPrompt(c, {}, { calibration: null, now: NOW }).includes("Poučení z mého posledního"));
 });
 
