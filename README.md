@@ -237,7 +237,7 @@ src/
   database.js           SQLite: běhy, tipy, tikety, historie, statistiky
   service.js            propojení všeho pro okno
   updates.js, diagnostics.js, housekeeping.js, goalscache.js, windowstate.js  kontrola nové verze, diagnostika, úklid, mezipaměť, poloha okna
-renderer/               rozhraní (index.html, styles.css, script.js, vendor/ = GridStack, Lucide, Roboto)
+renderer/               rozhraní (index.html, styles.css, js/ = skripty po oddílech, vendor/ = GridStack, Lucide, Roboto)
 test/                   node:test + ukázkové stránky ve struktuře živých webů
 ```
 
