@@ -43,6 +43,18 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
 
+      # Ikona okna se čte ze souboru vedle aplikace; bez něj by hlavní panel ukázal prázdnou ikonu.
+      - name: Ověření ikony v balíčku
+        shell: pwsh
+        run: |
+          foreach ($f in "icon.ico", "icon.png") {
+            $p = Join-Path $PWD "dist\win-unpacked\resources\$f"
+            if (-not (Test-Path $p) -or (Get-Item $p).Length -lt 1000) { throw "V balíčku chybí $f" }
+          }
+          Add-Type -AssemblyName System.Drawing
+          $exeIcon = [System.Drawing.Icon]::ExtractAssociatedIcon((Join-Path $PWD "dist\win-unpacked\FotbalTipy.exe"))
+          Write-Host "Ikona exe: $($exeIcon.Width)x$($exeIcon.Height)"
+
       # Aplikace musí naběhnout a založit databázi (ověří i node:sqlite v zabalené aplikaci).
       - name: Zkušební spuštění aplikace
         shell: pwsh

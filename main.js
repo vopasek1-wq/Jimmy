@@ -1,7 +1,7 @@
 // Fotbalové tipy – hlavní proces Electronu (Windows desktop aplikace).
 "use strict";
 
-const { app, BrowserWindow, ipcMain, shell, screen, net, session, clipboard, safeStorage, Notification } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, screen, net, session, clipboard, safeStorage, Notification, nativeImage } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -26,6 +26,19 @@ let mainWindow = null;
 let service = null;
 const windowStateFile = () => path.join(app.getPath("userData"), "window.json");
 
+/**
+ * Ikona okna. Na Windows je nejspolehlivější soubor .ico ležící vedle aplikace (balíček ho dostane jako extraResources),
+ * ne obrázek uvnitř archivu app.asar; PNG zůstává záložní.
+ */
+function appIcon() {
+  const dir = app.isPackaged ? process.resourcesPath : path.join(__dirname, "build");
+  for (const file of ["icon.ico", "icon.png"]) {
+    const img = nativeImage.createFromPath(path.join(dir, file));
+    if (!img.isEmpty()) return img;
+  }
+  return nativeImage.createFromPath(path.join(__dirname, "build", "icon.png"));
+}
+
 function createWindow() {
   // Okno se vždy otevře maximalizované, a to na monitoru, kde bylo naposledy (jinak na hlavním); velikost podle návrhu
   // (nikdy větší než pracovní plocha) platí, až když ho uživatel zmenší.
@@ -43,7 +56,7 @@ function createWindow() {
     frame: false, // vlastní titulní lišta
     backgroundColor: "#080f17",
     title: "Fotbalové tipy",
-    icon: path.join(__dirname, "build", "icon.png"),
+    icon: appIcon(),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
@@ -54,6 +67,7 @@ function createWindow() {
     },
   });
 
+  mainWindow.setIcon(appIcon()); // ikona na hlavním panelu: jistota i tehdy, kdyby ji Windows z exe nepřevzaly
   mainWindow.maximize();
   mainWindow.once("ready-to-show", () => mainWindow.show());
 
