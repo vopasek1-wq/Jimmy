@@ -168,7 +168,10 @@ updateBtn.addEventListener("click", async () => {
   upToDate = Boolean(res.ok && !res.data.available);
   renderUpdateBtn();
   if (!res.ok) toast(res.error, "error");
-  else if (res.data.available) toast(`Je k dispozici verze ${res.data.latest} (máš ${res.data.current}). Klikni na „Aktualizovat“.`);
+  else if (res.data.available) {
+    toast(`Je k dispozici verze ${res.data.latest} (máš ${res.data.current}), stahuji ji…`);
+    downloadUpdate();                                  // nalezená novější verze se hned stáhne a nainstaluje, bez dalšího kliknutí
+  }
 });
 if (bridge) {
   bridge.update.onAvailable(showUpdate);

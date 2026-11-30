@@ -28,7 +28,7 @@ vydání **`tipy-latest`**:
    které se změní na „Aktualizovat na N“) aplikaci **aktualizuje jedním klikem**: stáhne nový `FotbalTipy.exe` (průběh je v tlačítku),
    ukončí se, přepíše jím soubor, ze kterého byla spuštěná, a sama se znovu spustí; data (databáze, klíč) zůstávají. Funguje u
    přenosného `FotbalTipy.exe`; kdyby se něco nepovedlo (nedostupný GitHub, soubor jen pro čtení…), otevře se stažení v prohlížeči
-   jako dřív. Když novější sestavení není, tlačítko se zezelená a změní na „Máš aktuální verzi“
+   jako dřív. Klik na **Aktualizace** vyhledá novou verzi a když ji najde, rovnou ji stáhne a nainstaluje (bez dalšího kliknutí). Když novější sestavení není, tlačítko se zezelená a změní na „Máš aktuální verzi“
    (pod ním je číslo vaší verze; další klik zkontroluje znovu). Verze aplikace je `1.0.<číslo sestavení>` (workflow ho dosadí z čísla běhu).
    Zjišťuje se jedním dotazem na GitHub API; když se kontrola nepodaří, aplikace ukáže skutečný důvod (stav HTTP, chyba spojení).
    Automatická kontrola běží jen v zabalené aplikaci a funguje až od sestavení, které ji obsahuje.
