@@ -15,8 +15,8 @@
     "cheerio": "^1.2.0"
   },
   "devDependencies": {
-    "electron": "^44.9.0",
-    "electron-builder": "^26.15.3"
+    "electron": "^44.11.6",
+    "electron-builder": "^26.18.0"
   },
   "build": {
     "appId": "cz.fotbalovetipy",
@@ -35,8 +35,14 @@
       "package.json"
     ],
     "extraResources": [
-      { "from": "build/icon.ico", "to": "icon.ico" },
-      { "from": "build/icon.png", "to": "icon.png" }
+      {
+        "from": "build/icon.ico",
+        "to": "icon.ico"
+      },
+      {
+        "from": "build/icon.png",
+        "to": "icon.png"
+      }
     ],
     "win": {
       "icon": "build/icon.ico",
