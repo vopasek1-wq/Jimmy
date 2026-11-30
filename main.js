@@ -144,6 +144,23 @@ async function checkUpdate() {
 }
 ipcMain.handle("update:get", () => update);
 
+
+/* ---------- Tipy ---------- */
+const progressTo = (event) => (message) => {
+  if (!event.sender.isDestroyed()) event.sender.send("tips:progress", message);
+};
+// Chyba v hlavním procesu se do okna předá jako text, ne jako výjimka IPC.
+const safe = (fn) => async (...args) => {
+  try {
+    return { ok: true, data: await fn(...args) };
+  } catch (err) {
+    console.error(err);
+    return { ok: false, error: err.message || String(err) };
+  }
+};
+
+ipcMain.handle("tips:cached", safe(() => service.loadCached()));
+
 // Aktualizace jedním klikem: stáhne nové FotbalTipy.exe, aplikaci ukončí, přepíše jím spuštěný soubor a spustí ho znovu.
 // Co nejde (vývojová verze, chyba stahování), skončí chybou – okno pak otevře stažení v prohlížeči.
 let installing = false;
@@ -167,22 +184,6 @@ ipcMain.handle("update:install", safe(async (event) => {
   }
 }));
 
-
-/* ---------- Tipy ---------- */
-const progressTo = (event) => (message) => {
-  if (!event.sender.isDestroyed()) event.sender.send("tips:progress", message);
-};
-// Chyba v hlavním procesu se do okna předá jako text, ne jako výjimka IPC.
-const safe = (fn) => async (...args) => {
-  try {
-    return { ok: true, data: await fn(...args) };
-  } catch (err) {
-    console.error(err);
-    return { ok: false, error: err.message || String(err) };
-  }
-};
-
-ipcMain.handle("tips:cached", safe(() => service.loadCached()));
 // Ruční kontrola (tlačítko „Aktualizace“): na rozdíl od automatické běží i ve vývojové verzi a chybu hlásí.
 ipcMain.handle("update:check", safe(async () => {
   const info = await lookForUpdate();
