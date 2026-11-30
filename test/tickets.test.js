@@ -69,11 +69,16 @@ test("reviewLessons: ze slovního vyhodnocení zůstanou jen poučení, nejvýš
   assert.equal(reviewLessons("Úvod\n**Něco jiného**\n- bod"), "Něco jiného - bod");
 });
 
+test("reviewLessons: nový tvar rozboru (Co nefunguje + Pravidla pro nové tikety) se bere, pravidla až do 5 bodů", () => {
+  const text = "**Co nefunguje**\n- A1\n- A2\n- A3\n- A4\n**Pravidla pro nové tikety**\n- P1\n- P2\n- P3\n- P4\n- P5\n- P6";
+  assert.equal(reviewLessons(text), "Co nefunguje: A1 | A2 | A3 Pravidla pro nové tikety: P1 | P2 | P3 | P4 | P5");
+});
+
 test("buildTicketPrompt: poučení ze slovního vyhodnocení jde do zadání, jen když existuje", () => {
   const c = candidatesFrom([at(2), at(3)], { now: NOW });
   const p = buildTicketPrompt(c, {}, { calibration: null, review: REVIEW, now: NOW });
   assert.ok(p.includes("Poučení z mého posledního slovního vyhodnocení tiketů (zkráceně): Co je špatně: Všechny tikety měly charakter AKO"));
-  assert.ok(p.includes("Vezmi to v úvahu při výběru zápasů"));
+  assert.ok(p.includes("Pravidla z toho ber jako omezení při výběru zápasů"));
   assert.ok(!buildTicketPrompt(c, {}, { calibration: null, now: NOW }).includes("Poučení z mého posledního"));
 });
 

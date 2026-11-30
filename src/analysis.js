@@ -113,16 +113,32 @@ function ticketsForAnalysis(settled) {
   };
 }
 
-/** Zadání pro Gemini: slovní rozbor vyhodnocených tiketů (co vyšlo, co ne a proč, doporučení). */
-function buildTicketsPrompt(settled) {
+const statRows = (list) => (list || []).filter((g) => g.n >= 3).slice(0, 12).map((g) => ({ nazev: g.name, n: g.n, odhad_pct: g.predicted, skutecnost_pct: g.actual }));
+
+/**
+ * Zadání pro Gemini: stručné slovní vyhodnocení tiketů – co nefunguje a pravidla pro nové tikety. `groups` (ticketGroups) a `calibration` (analyze)
+ * dodají počty úspěšnosti podle typu tipu, soutěže, počtu zápasů a jistoty, aby se rozbor opíral o čísla, ne o dojem z několika zápasů.
+ */
+function buildTicketsPrompt(settled, { groups = null, calibration = null } = {}) {
   const data = ticketsForAnalysis(settled);
+  const statistiky = {};
+  if (groups && groups.celkem && groups.celkem.n) {
+    statistiky.tikety_podle_poctu_zapasu = groups.podle_poctu_zapasu;
+    statistiky.tikety_podle_jistoty = groups.podle_jistoty;
+  }
+  if (calibration) {
+    const types = statRows(calibration.markets);
+    const leagues = statRows(calibration.leagues);
+    if (types.length) statistiky.tipy_podle_typu = types;
+    if (leagues.length) statistiky.tipy_podle_souteze = leagues;
+  }
+  const stats = Object.keys(statistiky).length ? `\n\nSTATISTIKY (odhad_pct = průměrná pravděpodobnost ze zdroje, skutecnost_pct = skutečná úspěšnost, n = počet): ${JSON.stringify(statistiky)}` : "";
   return `Tady jsou moje vyhodnocené tikety z fotbalových tipů (kurz = kombinovaný kurz tiketu, pravdepodobnost_pct = odhad ze součinu pravděpodobností zdroje, `
-    + `zisk = výhra − vklad při vkladu 1 na tiket, jedna prohra shodí celý tiket, vrácený zápas se z kurzu vyjme; u každého tipu je výsledek, skóre a původní zdůvodnění z AI):\n\n${JSON.stringify(data)}\n\n`
-    + "Napiš slovní vyhodnocení těchto tiketů (analýzu pro mě jako sázkaře) jen v těchto třech částech s krátkým nadpisem v **tučně** (bez úvodu, bez shrnutí „jak tikety dopadly“): "
-    + "1) **Co je špatně** – které zápasy a tipy prohrané tikety shodily a jaké chyby se opakují (typ tipu, soutěž, výše kurzu, počet zápasů v tiketu, jistota tiketu, zdůvodnění, které se nenaplnilo), "
-    + "2) **Na co si dát pozor** – konkrétní rizika a varovné signály, které je dobré hlídat při dalších tiketech, "
-    + "3) **Co dělat jinak** – 2–4 konkrétní doporučení pro sestavování dalších tiketů. "
-    + "Opírej se jen o dodaná data, uváděj konkrétní zápasy a čísla. Nepiš obecná varování ani upozornění (riziko ztráty, limity sázení, malý vzorek). Použij krátké odstavce nebo odrážky začínající „- “.";
+    + `zisk = výhra − vklad při vkladu 1 na tiket, jedna prohra shodí celý tiket, vrácený zápas se z kurzu vyjme; u každého tipu je výsledek, skóre a původní zdůvodnění z AI):\n\n${JSON.stringify(data)}${stats}\n\n`
+    + "Napiš velmi stručné slovní vyhodnocení jen ve dvou částech s krátkým nadpisem v **tučně** (bez úvodu a bez shrnutí „jak tikety dopadly“): "
+    + "1) **Co nefunguje** – nejvýš 3 odrážky, každá nejvýš 20 slov: skupina (typ tipu, soutěž, počet zápasů na tiketu, jistota, pásmo kurzu), které to nevychází, s čísly (odhad × skutečnost, n); konkrétní zápas uveď nejvýš jednou jako příklad v závorce. "
+    + "2) **Pravidla pro nové tikety** – 3 až 5 odrážek, každá nejvýš 20 slov: konkrétní, ověřitelné pravidlo pro výběr tipů a skládání tiketů (např. „tipy typu X zařazuj jen při podpoře SILNÁ“, „nejvýš N zápasy na tiket“, „nekombinuj do kurzu nad K“); každé musí vycházet z čísel ve STATISTIKÁCH nebo z opakovaného vzoru v tiketech. "
+    + "Nevymýšlej příčiny, které z dat nevyplývají, a o skupině s méně než 3 tipy nic netvrď. Nepiš obecná varování ani upozornění (riziko ztráty, limity sázení, malý vzorek). Odrážky začínej „- “.";
 }
 
 // „latest“ aliasy sledují aktuální modely Gemini; při nedostupnosti nebo přetížení se zkusí další (lehčí) model.

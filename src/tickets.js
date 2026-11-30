@@ -64,7 +64,10 @@ function calibrationLine(calibration, ticketResults = null) {
     : "Zatím nemám dost vyhodnocených tipů, takže kalibraci pravděpodobnosti neznám.";
 }
 
-const REVIEW_LABEL = { "co je spatne": "Co je špatně", "na co si dat pozor": "Na co si dát pozor", "co delat jinak": "Co dělat jinak" };
+const REVIEW_LABEL = {
+  "co nefunguje": "Co nefunguje", "pravidla pro nove tikety": "Pravidla pro nové tikety",
+  "co je spatne": "Co je špatně", "na co si dat pozor": "Na co si dát pozor", "co delat jinak": "Co dělat jinak",   // starší tvar rozboru (uložené texty)
+};
 const cutText = (s, n) => (s.length <= n ? s : `${s.slice(0, n).replace(/\s+\S*$/, "")}…`);
 
 /**
@@ -86,7 +89,7 @@ function reviewLessons(text, { perSection = 3, maxChars = 200 } = {}) {
     if (!current) continue;
     const item = plain.replace(/^(?:[-•–]|\d+[.)])\s+/, "").trim();
     const list = sections.get(current);
-    if (item && list.length < perSection) list.push(cutText(item, maxChars));
+    if (item && list.length < (current === "pravidla pro nove tikety" ? 5 : perSection)) list.push(cutText(item, maxChars));   // pravidla pro nové tikety se berou celá
   }
   const out = [...sections].filter(([, list]) => list.length).map(([key, list]) => `${REVIEW_LABEL[key]}: ${list.join(" | ")}`).join(" ");
   return out || cutText(plainLines.slice(1).join(" "), 600);
@@ -121,7 +124,7 @@ function buildTicketPrompt(candidates, stats, { calibration = null, ticketResult
     + `- U každého zápasu, který v žádném tiketu není, uveď v poli "vynechane" jeho id a důvod (nejvýš 12 slov, např. „forma hostů tip nepodporuje“, „chybí údaje o H2H i zraněních“).\n`
     + `- Piš česky.\n`
     + `- Pokud žádný tiket pravidla nesplňuje, vrať prázdné pole "tikety" a v "poznamka" stručně napiš proč.\n\n`
-    + `${calibrationLine(calibration, ticketResults)} Pravděpodobnost v nabídce je odhad zdroje, ne kalibrovaná šance.${lessons ? ` Poučení z mého posledního slovního vyhodnocení tiketů (zkráceně): ${lessons} Vezmi to v úvahu při výběru zápasů i při sestavování tiketů.` : ""}\n\n`
+    + `${calibrationLine(calibration, ticketResults)} Pravděpodobnost v nabídce je odhad zdroje, ne kalibrovaná šance.${lessons ? ` Poučení z mého posledního slovního vyhodnocení tiketů (zkráceně): ${lessons} Pravidla z toho ber jako omezení při výběru zápasů i při skládání tiketů; odchyl se od nich jen tehdy, když jim statistiky zápasu v nabídce jasně odporují.` : ""}\n\n`
     + `NABÍDKA SE STATISTIKAMI (JSON): ${JSON.stringify(rows)}\n\n`
     + `Odpověz POUZE JSON podle tohoto tvaru (česky, bez dalšího textu):\n`
     + `{"tikety":[{"nazev":"Tiket 1","jistota":"vysoka|stredni|nizsi","shrnuti":"1 věta","tipy":[{"id":"id zápasu z nabídky","zduvodneni":"1–2 věty k tomuto zápasu"}]}],"vynechane":[{"id":"t2","duvod":"max. 12 slov"}],"poznamka":""}`;

@@ -49,7 +49,15 @@ test("ticketsForAnalysis: souhrn vyhodnocených tiketů, čekající se jen spo�
 
 test("buildTicketsPrompt: tikety i pokyny pro slovní rozbor", () => {
   const p = buildTicketsPrompt([settledTicket("loss")]);
-  assert.ok(p.includes('"zduvodneni":"Doma silní."') && p.includes("Co je špatně") && p.includes("Na co si dát pozor") && p.includes("doporučení"));
+  assert.ok(p.includes('"zduvodneni":"Doma silní."') && p.includes("**Co nefunguje**") && p.includes("**Pravidla pro nové tikety**"));
+  assert.ok(!p.includes("Na co si dát pozor") && !p.includes("STATISTIKY"));            // bez dodaných statistik se o nich nemluví
+  // se statistikami: jen skupiny s aspoň 3 tipy, tikety podle počtu zápasů a jistoty
+  const withStats = buildTicketsPrompt([settledTicket("loss")], {
+    groups: { celkem: { n: 4 }, podle_poctu_zapasu: { "3": { n: 4, vyhrano: 1 } }, podle_jistoty: { good: { n: 4 } } },
+    calibration: { markets: [{ name: "Góly celkem", n: 12, predicted: 70, actual: 50 }, { name: "Handicap", n: 2, predicted: 70, actual: 100 }], leagues: [] },
+  });
+  assert.match(withStats, /STATISTIKY[^\n]*"tipy_podle_typu":\[\{"nazev":"Góly celkem","n":12,"odhad_pct":70,"skutecnost_pct":50\}\]/);
+  assert.ok(withStats.includes("tikety_podle_poctu_zapasu") && !withStats.includes("Handicap") && !withStats.includes("tipy_podle_souteze"));
 });
 
 test("askGemini: úspěch, záložní model a chyby", async () => {

@@ -134,7 +134,7 @@ class TipService {
     if (!settled.some((t) => t.status === "win" || t.status === "loss" || t.status === "void")) {
       throw new Error("Zatím nejsou vyhodnocené žádné tikety. Vytvoř je v záložce Tikety a po zápasech se vyhodnotí samy (otevři Historii nebo Vyhodnocení).");
     }
-    return buildTicketsPrompt(settled);
+    return buildTicketsPrompt(settled, { groups: ticketGroups(settled), calibration: this.analysis() });
   }
 
   /** Tipy z přehledu pro tikety (z posledního stažení; jen ty, které ještě nezačaly) a statistika dosavadní úspěšnosti. */
