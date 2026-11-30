@@ -87,7 +87,7 @@ const setBusy = (busy, message = "") => {
   renderUpdated();
 };
 
-async function refresh({ verify = false } = {}) {
+async function refresh({ verify = false, silent = false } = {}) {
   if (state.busy || !bridge) return;
   setBusy(true, verify ? "Otevírám Forebet…" : "Připravuji stahování…");
   try {
@@ -95,7 +95,7 @@ async function refresh({ verify = false } = {}) {
     if (res.ok) {
       state.payload = res.data;
       state.error = null;
-      if (res.data.success) toast(`Aktualizováno – ${res.data.tips.length} tipů po filtraci.`);
+      if (res.data.success && !silent) toast(`Aktualizováno – ${res.data.tips.length} tipů po filtraci.`);
     } else {
       state.error = res.error;
     }

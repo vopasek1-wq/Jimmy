@@ -22,7 +22,7 @@ vydání **`tipy-latest`**:
    neotevře, protože „není důvěryhodná“: pravým tlačítkem na soubor → **Vlastnosti** → dole zaškrtnout **Odblokovat** → OK (nebo v PowerShellu
    `Unblock-File .\FotbalTipy.exe`). Stačí jednou: další verze si aplikace stahuje sama (tlačítko **Aktualizovat**) a takový soubor Windows neblokují.
 3. Okno se otevře hned s posledními uloženými daty a tipy se na pozadí stáhnou (obvykle 20–40 s). Když jsou
-   uložená data mladší než 15 minut, znovu se nestahuje. Okno se vždy otevře maximalizované, a to na monitoru, kde bylo naposledy (poloha se ukládá do `window.json` ve složce dat; když monitor není připojený, otevře se na hlavním).
+   uložená data mladší než 15 minut, znovu se nestahuje. Při otevřeném (viditelném) okně se tipy **obnovují samy na pozadí**, když jsou starší než hodinu (po neúspěchu nejdřív za 10 minut); tlačítko **Obnovit tipy** zůstává pro okamžité stažení. Okno se vždy otevře maximalizované, a to na monitoru, kde bylo naposledy (poloha se ukládá do `window.json` ve složce dat; když monitor není připojený, otevře se na hlavním).
 4. **Nová verze:** aplikace při startu (a pak každých 6 hodin) zjistí na GitHubu, jestli je ve vydání `tipy-latest` novější
    sestavení. Pokud ano, v horní liště se objeví štítek **Nová verze**. Klik na štítek (nebo na tlačítko **Aktualizace** vlevo dole,
    které se změní na „Aktualizovat na N“) aplikaci **aktualizuje jedním klikem**: stáhne nový `FotbalTipy.exe` (průběh je v tlačítku),

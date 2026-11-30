@@ -58,8 +58,24 @@ async function liveScoreTick() {
 }
 setInterval(liveScoreTick, 60e3);
 
+// Tipy se na pozadí obnovují samy: když je okno vidět a data jsou starší než hodinu (a po neúspěchu se to zkusí nejdřív za 10 minut).
+// Tlačítko „Obnovit tipy“ zůstává pro okamžité stažení.
+const AUTO_REFRESH_MS = 60 * 60e3;
+const AUTO_RETRY_MS = 10 * 60e3;
+let lastAutoTry = 0;
+function autoRefresh() {
+  if (!bridge || state.busy || !state.payload || !awake()) return;
+  const now = Date.now();
+  const updated = state.payload.updatedAt ? Date.parse(state.payload.updatedAt) : 0;
+  if (now - updated < AUTO_REFRESH_MS || now - lastAutoTry < AUTO_RETRY_MS) return;
+  lastAutoTry = now;
+  refresh({ silent: true });
+}
+setInterval(autoRefresh, 60e3);
+
 function wakeUp() {
   if (!awake()) return;
+  autoRefresh();
   if (state.payload) { renderTips(); renderUpdated(); }
   liveScoreTick();
   if (app.dataset.view === "live") loadLiveList().then(loadLiveDetail);
