@@ -225,9 +225,9 @@ function mergeBlocks(base, expanded) {
  * Stránka zápasu nese data zápasu jako vložený JSON (window.__REACT_QUERY_STATE__ s uvozovkami \"…\"):
  *   "resultScore":"0:1","resultScores":[{"type":"HT",…},{"type":"FT","value":"0:1"}],"slug":"<datum-týmy>",…,
  *   "status":{"code":"100","name":"Ended"},"isLive":false,"isFinished":true,…,
- *   "statistic":{"items":[{"type":"corner_kicks","team1Value":"9","team2Value":"2",…}]}
+ *   "statistic":{"items":[{"type":"corner_kicks","team1Value":"9","team2Value":"2",…},{"type":"yellow_cards",…}]}
  * „FT“ je skóre po základní hrací době (prodloužení je zvlášť jako „OT“), tedy to, podle čeho se sázky vyhodnocují.
- * Vrací { status: "finished" | "cancelled" | "live" | "upcoming", homeScore, awayScore, corners: {home, away} | null },
+ * Vrací { status: "finished" | "cancelled" | "live" | "upcoming", homeScore, awayScore, stats: { corners, yellowCards } (každé {home, away} nebo null) },
  * nebo null, pokud na stránce data tohoto zápasu nejsou (změna struktury webu).
  */
 function parseMatchPage(html, url) {
@@ -248,11 +248,14 @@ function parseMatchPage(html, url) {
     const finished = /"isFinished":true/.test(after);
     const live = /"isLive":true/.test(after);
     const status = finished ? "finished" : /postponed|cancel/i.test(st[1]) ? "cancelled" : live ? "live" : "upcoming";
-    const cm = /"type":"corner_kicks"[^}]*?"team1Value":"(\d+)"[^}]*?"team2Value":"(\d+)"/.exec(after);
+    const stat = (type) => {
+      const sm = new RegExp(`"type":"${type}"[^}]*?"team1Value":"(\\d+)"[^}]*?"team2Value":"(\\d+)"`).exec(after);
+      return finished && sm ? { home: Number(sm[1]), away: Number(sm[2]) } : null;
+    };
     return {
       status, statusName: st[1],
       homeScore: finished && score ? Number(score[1]) : null, awayScore: finished && score ? Number(score[2]) : null,
-      corners: finished && cm ? { home: Number(cm[1]), away: Number(cm[2]) } : null,
+      stats: { corners: stat("corner_kicks"), yellowCards: stat("yellow_cards") },
     };
   }
   return null;

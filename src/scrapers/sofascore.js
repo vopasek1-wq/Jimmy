@@ -77,17 +77,18 @@ class SofaScoreClient {
   }
 
   /** Zápas podle jeho SofaScore ID (tipy ho mají uložené po prvním spárování); null, když se ho nepodaří načíst. */
-  /** Počty rohů skončeného zápasu { home, away } ze statistik (celý zápas), jinak null. Jeden dotaz na zápas. */
-  async corners(id) {
-    const key = `corners|${id}`;
+  /** Počty rohů a žlutých karet skončeného zápasu { corners, yellowCards } (každé {home, away} nebo null) ze statistik za celý zápas. Jeden dotaz na zápas. */
+  async matchStats(id) {
+    const key = `stats|${id}`;
     if (!this.cache.has(key)) {
-      let result = null;
+      const result = { corners: null, yellowCards: null };
       try {
         const data = await this.http.getJson(`${config.SOFASCORE_API}/event/${id}/statistics`, { headers: API_HEADERS, delayMs: FAST_DELAY_MS });
-        const all = ((data && data.statistics) || []).find((s) => s.period === "ALL");
+        const all = ((data && data.statistics) || []).find((p) => p.period === "ALL");
+        const fields = { cornerKicks: "corners", yellowCards: "yellowCards" };
         for (const g of (all && all.groups) || []) {
           for (const it of g.statisticsItems || []) {
-            if (it.key === "cornerKicks" && Number.isFinite(it.homeValue) && Number.isFinite(it.awayValue)) result = { home: it.homeValue, away: it.awayValue };
+            if (fields[it.key] && Number.isFinite(it.homeValue) && Number.isFinite(it.awayValue)) result[fields[it.key]] = { home: it.homeValue, away: it.awayValue };
           }
         }
         this.requestsOk += 1;

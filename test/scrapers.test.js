@@ -259,9 +259,9 @@ test("Scores24: parseMatchPage čte stav, skóre po základní hrací době a ro
   const wrap = (obj) => `<script>JSON.parse("${obj.replace(/"/g, '\\"')}")</script>`;
   const ev = (slug, status, finished, ft, extra = "") => `{"matchDate":"2026-11-26T20:00:00Z","teams":[{"name":"A"}],"resultScore":"${ft}","resultScores":[{"type":"HT","value":"0:0"},{"type":"FT","value":"${ft}"}],"slug":"${slug}","status":{"code":"1","name":"${status}"},"isLive":false,"isFinished":${finished}${extra}}`;
   const url = (slug) => `https://scores24.live/en/soccer/m-${slug}-prediction`;
-  const corners = ',"statistic":{"items":[{"type":"corner_kicks","team1Value":"9","team2Value":"2"}]}';
+  const corners = ',"statistic":{"items":[{"type":"corner_kicks","team1Value":"9","team2Value":"2"},{"type":"yellow_cards","team1Value":"1","team2Value":"4"}]}';
   const html = wrap(ev("a-b", "Ended", true, "0:1", corners) + "," + ev("c-d", "Not started", false, "0:0") + "," + ev("e-f", "Postponed", false, "0:0"));
-  assert.deepEqual(parseMatchPage(html, url("a-b")), { status: "finished", statusName: "Ended", homeScore: 0, awayScore: 1, corners: { home: 9, away: 2 } });
+  assert.deepEqual(parseMatchPage(html, url("a-b")), { status: "finished", statusName: "Ended", homeScore: 0, awayScore: 1, stats: { corners: { home: 9, away: 2 }, yellowCards: { home: 1, away: 4 } } });
   assert.equal(parseMatchPage(html, url("c-d")).status, "upcoming");
   assert.equal(parseMatchPage(html, url("c-d")).homeScore, null);
   assert.equal(parseMatchPage(html, url("e-f")).status, "cancelled");
@@ -271,23 +271,23 @@ test("Scores24: parseMatchPage čte stav, skóre po základní hrací době a ro
   // prodloužení: rozhoduje „FT“ (po základní hrací době), ne celkové skóre
   const aet = wrap('{"matchDate":"x","resultScore":"4:3","resultScores":[{"type":"OT","value":"4:3"},{"type":"HT","value":"2:1"},{"type":"FT","value":"2:2"}],"slug":"g-h","status":{"code":"110","name":"AET"},"isLive":false,"isFinished":true}');
   const r = parseMatchPage(aet, url("g-h"));
-  assert.deepEqual([r.homeScore, r.awayScore, r.corners], [2, 2, null]);
+  assert.deepEqual([r.homeScore, r.awayScore, r.stats.corners], [2, 2, null]);
 });
-test("SofaScore: počty rohů ze statistik zápasu (celý zápas), bez statistik null, dotaz jen jednou", async () => {
+test("SofaScore: rohy a žluté karty ze statistik zápasu (celý zápas), bez statistik null, dotaz jen jednou", async () => {
   const calls = [];
   const http = { async getJson(url) {
     calls.push(url);
     if (/\/event\/1\/statistics/.test(url)) return { statistics: [
       { period: "1ST", groups: [{ statisticsItems: [{ key: "cornerKicks", homeValue: 1, awayValue: 0 }] }] },
-      { period: "ALL", groups: [{ groupName: "TVData", statisticsItems: [{ key: "ballPossession", homeValue: 60, awayValue: 40 }, { key: "cornerKicks", homeValue: 8, awayValue: 3 }] }] }] };
+      { period: "ALL", groups: [{ groupName: "TVData", statisticsItems: [{ key: "ballPossession", homeValue: 60, awayValue: 40 }, { key: "cornerKicks", homeValue: 8, awayValue: 3 }, { key: "yellowCards", homeValue: 2, awayValue: 1 }] }] }] };
     if (/\/event\/2\/statistics/.test(url)) throw Object.assign(new SourceError("HTTP 404"), { status: 404 });
     return {};
   } };
   const client = new sofascore.SofaScoreClient(http);
-  assert.deepEqual(await client.corners(1), { home: 8, away: 3 });
-  assert.deepEqual(await client.corners(1), { home: 8, away: 3 });
+  assert.deepEqual(await client.matchStats(1), { corners: { home: 8, away: 3 }, yellowCards: { home: 2, away: 1 } });
+  assert.deepEqual(await client.matchStats(1), { corners: { home: 8, away: 3 }, yellowCards: { home: 2, away: 1 } });
   assert.equal(calls.length, 1);
-  assert.equal(await client.corners(2), null);
+  assert.deepEqual(await client.matchStats(2), { corners: null, yellowCards: null });
   assert.deepEqual(client.errors, []);
 });
 test("SofaScore: describeMiss ukáže nejbližší zápas a chybu seznamu dne (pro diagnostiku nenalezených zápasů)", async () => {

@@ -7,7 +7,7 @@
 //   BTTS  NOBTTS       oba týmy skórují – ano / ne
 //   HO1.5  AU0.5       góly jednoho týmu (H = domácí, A = hosté; O = over, U = under)
 //   AH1:+1.5  AH2:0    handicap týmu 1/2 (linie 0 = sázka bez remízy)
-//   CO9.5  CHU4.5      rohy – celkem / domácí (H) / hosté (A); vyhodnocují se ze statistik zápasu, ne ze skóre
+//   CO9.5  CHU4.5      rohy – celkem / domácí (H) / hosté (A); YO4.5 YAU1.5 totéž pro žluté karty; vyhodnocují se z počtů v podrobnostech zápasu
 //   OTHER:<text>       trh, který neumíme interpretovat (zobrazí se původní text)
 "use strict";
 
@@ -95,24 +95,32 @@ function doubleChance(side, home, away) {
   return side === "1" ? { code: "1X", labelCs: `1X – ${home} neprohraje` } : { code: "X2", labelCs: `X2 – ${away} neprohraje` };
 }
 
-const CORNERS_RES = [
-  /^(?:(.+?)\s+)?total corners\s+(over|under)\s*\(\s*([\d.,]+)\s*\)$/i,           // „Total corners Over (9,5)“, „Liverpool Total corners Over (5,5)“
-  /^corners?\s*(?:-\s*(.+?)\s+)?(?:total\s+)?(over|under)\s*\(\s*([\d.,]+)\s*\)$/i, // „Corners - Liverpool Total Over (5.5)“
+// Statistické trhy (počty z podrobností zápasu, ne ze skóre): rohy (C) a žluté karty (Y).
+const STAT_KINDS = {
+  corners: { prefix: "C", units: ["roh", "rohy", "rohů"] },
+  "yellow cards": { prefix: "Y", units: ["žlutou kartu", "žluté karty", "žlutých karet"] },
+};
+const STAT_RES = [
+  /^(?:(.+?)\s+)?total (corners|yellow cards)\s+(over|under)\s*\(\s*([\d.,]+)\s*\)$/i,            // „Total corners Over (9,5)“, „Liverpool Total yellow cards Under (1,5)“
+  /^(corners?|yellow cards?)\s*(?:-\s*(.+?)\s+)?(?:total\s+)?(over|under)\s*\(\s*([\d.,]+)\s*\)$/i, // „Corners - Liverpool Total Over (5.5)“
 ];
 
-/** Rohy celkem nebo jednoho týmu; tým, který nesedí na domácí ani hosty → null (zůstane jako OTHER). */
-function cornersMarket(text, home, away) {
-  for (const re of CORNERS_RES) {
+/** Rohy / žluté karty celkem nebo jednoho týmu; tým, který nesedí na domácí ani hosty → null (zůstane jako OTHER). */
+function statMarket(text, home, away) {
+  for (const [i, re] of STAT_RES.entries()) {
     const m = re.exec(text);
     if (!m) continue;
-    const line = lineOf(m[3]);
-    if (line === null) return null;
-    const side = m[1] ? sideOf(m[1], home, away) : null;
-    if (m[1] && !side) return null;
-    const over = m[2].toLowerCase() === "over";
-    const unit = Number.isInteger(line) && line === 1 ? "roh" : Number.isInteger(line) && line >= 2 && line <= 4 ? "rohy" : "rohů";
+    const [team, kindText, direction, lineText] = i === 0 ? [m[1], m[2], m[3], m[4]] : [m[2], m[1], m[3], m[4]];
+    const kind = STAT_KINDS[kindText.toLowerCase().replace(/s?$/, "s")];
+    const line = lineOf(lineText);
+    if (!kind || line === null) return null;
+    const side = team ? sideOf(team, home, away) : null;
+    if (team && !side) return null;
+    const over = direction.toLowerCase() === "over";
+    const [one, few, many] = kind.units;
+    const unit = Number.isInteger(line) && line === 1 ? one : Number.isInteger(line) && line >= 2 && line <= 4 ? few : many;
     const who = side === "1" ? "H" : side === "2" ? "A" : "";
-    const code = `C${who}${over ? "O" : "U"}${line}`;
+    const code = `${kind.prefix}${who}${over ? "O" : "U"}${line}`;
     const text2 = `${over ? "více" : "méně"} než ${numCs(line)} ${unit}`;
     return { code, labelCs: side ? `${side === "1" ? home : away}: ${text2}` : text2.replace(/^./, (c) => c.toUpperCase()) };
   }
@@ -129,8 +137,8 @@ function normalizePick(label, home, away) {
   const text = String(label).replace(/\s+/g, " ").trim();
   const other = { code: `OTHER:${text}`, labelCs: countMarket(text, home, away) || translateOther(text) };
   if (!text) return other;
-  const corners = cornersMarket(text, home, away);
-  if (corners) return corners;
+  const stat = statMarket(text, home, away);
+  if (stat) return stat;
   let m;
 
   if ((m = BTTS_RE.exec(text))) {
@@ -227,7 +235,8 @@ function goalsProbability(code, goals) {
 }
 
 const TOTAL_CODE = /^([HA]?)([OU])(\d+(?:\.\d+)?)$/;
-const CORNERS_CODE = /^C([HA]?)([OU])(\d+(?:\.\d+)?)$/;
+const STAT_CODE = /^([CY])([HA]?)([OU])(\d+(?:\.\d+)?)$/;
+const STAT_FIELD = { C: "corners", Y: "yellowCards" };
 const AH_CODE = /^AH([12]):([+-]?\d+(?:\.\d+)?)$/;
 
 function vsLine(diff, over, line) {
@@ -243,11 +252,11 @@ function vsLine(diff, over, line) {
 function evaluate(code, homeGoals, awayGoals, stats = null) {
   const hg = homeGoals;
   const ag = awayGoals;
-  const corners = CORNERS_CODE.exec(code);
-  if (corners) { // rohy: potřebují statistiky zápasu ({ corners: { home, away } }); bez nich zůstává tip ručně
-    const c = stats && stats.corners;
+  const stat = STAT_CODE.exec(code);
+  if (stat) { // rohy a karty: potřebují počty z podrobností zápasu ({ corners: { home, away }, yellowCards: {…} }); bez nich zůstává tip ručně
+    const [, kind, who, direction, lineText] = stat;
+    const c = stats && stats[STAT_FIELD[kind]];
     if (!c || !Number.isFinite(c.home) || !Number.isFinite(c.away)) return null;
-    const [, who, direction, lineText] = corners;
     const count = who === "" ? c.home + c.away : who === "H" ? c.home : c.away;
     return vsLine(count - Number(lineText), direction === "O", Number(lineText));
   }

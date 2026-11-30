@@ -69,9 +69,9 @@ test("estimateOdds je opatrný a validovaný", () => {
 
 // --- trhy ----------------------------------------------------------------------------------------------------
 test("normalizePick: neznámý trh se nezahazuje a české popisky", () => {
-  const m = normalizePick("Total yellow cards Over (4,5)", "A", "B");
+  const m = normalizePick("Total cards Over (4,5)", "A", "B");
   assert.ok(m.code.startsWith("OTHER:"));
-  assert.equal(m.labelCs, "Více než 4,5 žlutých karet");
+  assert.equal(m.labelCs, "Více než 4,5 karet");
   assert.equal(normalizePick("Total goals Over (2,5)", "A", "B").labelCs, "Více než 2,5 gólu");
   assert.equal(normalizePick("Arsenal to Win", "Forest", "Arsenal").labelCs, "2 – výhra Arsenal");
   assert.ok(normalizePick("Arsenal Handicap (0)", "Forest", "Arsenal").labelCs.includes("bez remízy"));
@@ -168,6 +168,17 @@ test("rohy: kód, popisek a vyhodnocení ze statistik zápasu", () => {
   assert.equal(evaluate("CO10", 1, 1, stats(5, 5)), "void");
   assert.equal(evaluate("CHO5.5", 4, 0), null);                       // bez statistik zůstává ručně
   assert.equal(evaluate("CHO5.5", 4, 0, { corners: null }), null);
+});
+test("žluté karty: kód, popisek a vyhodnocení z počtů v podrobnostech zápasu", () => {
+  const n = (l) => normalizePick(l, "Liverpool", "Manchester United");
+  assert.deepEqual(n("Total yellow cards Over (4,5)"), { code: "YO4.5", labelCs: "Více než 4,5 žlutých karet" });
+  assert.deepEqual(n("Yellow cards - Manchester United Total Under (1.5)"), { code: "YAU1.5", labelCs: "Manchester United: méně než 1,5 žlutých karet" });
+  assert.equal(n("Liverpool Total yellow cards Over (2)").labelCs, "Liverpool: více než 2 žluté karty");
+  assert.ok(n("Total cards Over (4,5)").code.startsWith("OTHER:"));                  // „karty“ bez upřesnění je nejednoznačné (žluté + červené?)
+  const yc = (home, away) => ({ yellowCards: { home, away }, corners: { home: 99, away: 99 } });
+  assert.equal(evaluate("YO4.5", 1, 0, yc(3, 2)), "win");
+  assert.equal(evaluate("YAU1.5", 1, 0, yc(3, 2)), "loss");
+  assert.equal(evaluate("YO4.5", 1, 0, { corners: { home: 5, away: 5 } }), null);    // bez počtu karet zůstává ručně
 });
 test("filtr: jen sledované ligy", () => {
   assert.equal(passesFilters(mk({ leagueKey: "MLS" })), false);
