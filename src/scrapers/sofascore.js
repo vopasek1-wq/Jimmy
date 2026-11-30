@@ -11,7 +11,7 @@
 const config = require("../config");
 const { SourceError } = require("../http");
 const { UPCOMING, LIVE, FINISHED } = require("../models");
-const { sameMatch, teamSimilarity } = require("../names");
+const { sameMatch, teamSimilarity, learnAlias } = require("../names");
 const { utcDateOf } = require("../timeutil");
 
 const API_HEADERS = { Accept: "application/json", Referer: `${config.SOFASCORE_WEB}/` };
@@ -20,6 +20,26 @@ const WIDE_TOLERANCE_MS = 90 * 60 * 1000;   // záloha přes všechny zápasy dn
 const WIDE_MIN_SCORE = 0.8;
 const FAST_DELAY_MS = [300, 700]; // drobné dotazy na týž server; stahují se po třech najednou
 const CONCURRENCY = 3;
+
+/**
+ * Záložní párování, když se zápas nenašel podle obou jmen: z dosahu času (`toleranceMs`) se vezmou zápasy, u kterých se jeden tým
+ * shoduje (≥ `strong`) a druhý aspoň `minOther`; platí jen jediný takový zápas. Název druhého týmu se pak zapamatuje
+ * (names.learnAlias), takže příště stačí obyčejné párování. Dva zápasy téhož týmu v jednom čase neexistují, takže shoda týmu a času je spolehlivá.
+ */
+function relaxedMatch(list, home, away, kickoff, { toleranceMs, strong, minOther }) {
+  const found = [];
+  for (const ev of list) {
+    if (Math.abs(ev.start - kickoff) > toleranceMs) continue;
+    const sh = teamSimilarity(home, ev.home);
+    const sa = teamSimilarity(away, ev.away);
+    if ((sh >= strong && sa >= minOther) || (sa >= strong && sh >= minOther)) found.push({ ev, sh, sa });
+  }
+  if (found.length !== 1) return null;
+  const { ev, sh, sa } = found[0];
+  if (sh >= strong && sa < 0.6) learnAlias(away, ev.away);
+  if (sa >= strong && sh < 0.6) learnAlias(home, ev.home);
+  return ev;
+}
 
 function eventUrl(ev) {
   return `${config.SOFASCORE_WEB}/cs/football/match/${ev.slug}/${ev.customId}#id:${ev.id}`;
@@ -126,7 +146,8 @@ class SofaScoreClient {
       const score = sameMatch(home, away, ev.home, ev.away);
       if (score > bestScore) { best = ev; bestScore = score; }
     }
-    return best;
+    if (best) return best;
+    return relaxedMatch(await this.events(tournamentId, utcDateOf(kickoff)), home, away, kickoff, { toleranceMs: 15 * 60e3, strong: 0.92, minOther: 0 });
   }
 
   /**
@@ -153,7 +174,8 @@ class SofaScoreClient {
       const score = sameMatch(home, away, ev.home, ev.away);
       if (score >= WIDE_MIN_SCORE && score > bestScore) { best = ev; bestScore = score; }
     }
-    return best;
+    if (best) return best;
+    return relaxedMatch(this.cache.get(key), home, away, kickoff, { toleranceMs: 10 * 60e3, strong: 0.98, minOther: 0.3 }); // celý den: přísněji
   }
 
   /**

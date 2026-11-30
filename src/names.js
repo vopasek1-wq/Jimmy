@@ -29,13 +29,59 @@ const ALIASES = {
 
 const stripAccents = (text) => text.normalize("NFKD").replace(/[̀-ͯ]/g, "");
 
-/** Malá písmena, bez diakritiky a interpunkce, bez bezvýznamných zkratek (FC, CF…). */
-function normalize(name) {
+const has = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+
+/** Malá písmena, bez diakritiky a interpunkce, bez bezvýznamných zkratek (FC, CF…); bez aliasů. */
+function clean(name) {
   let s = stripAccents(String(name)).toLowerCase().replace(/ı/g, "i").replace(/&/g, " and "); // tureckou tečkovanou/netečkovanou řeší i
   s = s.replace(/[^a-z0-9 ]+/g, " ");
-  s = s.split(/\s+/).filter((t) => t && !NOISE.has(t)).join(" ");
-  return Object.prototype.hasOwnProperty.call(ALIASES, s) ? ALIASES[s] : s;
+  return s.split(/\s+/).filter((t) => t && !NOISE.has(t)).join(" ");
 }
+
+// Názvy, které se aplikace naučila za běhu (zápas se spároval podle času a druhého týmu): klíč = název bez aliasů → cíl.
+// Ukládají se do databáze; do klíče tipu (normalizeBase) nevstupují, aby se jejich učením nezměnila identita už uložených tipů.
+const LEARNED = new Map();
+const LEARNED_MAX = 2000;
+const learnListeners = [];
+
+/** Jednotný tvar názvu bez naučených aliasů (stálé jsou součástí): používá se pro klíč tipu. */
+function normalizeBase(name) {
+  const s = clean(name);
+  return has(ALIASES, s) ? ALIASES[s] : s;
+}
+
+/** Jednotný tvar názvu pro porovnávání: stálé i naučené aliasy. */
+function normalize(name) {
+  const s = clean(name);
+  if (has(ALIASES, s)) return ALIASES[s];
+  return LEARNED.has(s) ? LEARNED.get(s) : s;
+}
+
+/**
+ * Naučí se, že `from` (název v jednom zdroji) je týž tým jako `to` (název v druhém zdroji). Vrací { key, target }, nebo null,
+ * když není co učit (už se shodují, alias už existuje, název je příliš krátký, nebo je dosažen strop).
+ */
+function learnAlias(from, to) {
+  const key = clean(from);
+  const target = normalize(to);
+  if (key.length < 3 || !target || key === target || normalize(from) === target) return null;
+  if (has(ALIASES, key) || LEARNED.has(key) || LEARNED.size >= LEARNED_MAX) return null;
+  LEARNED.set(key, target);
+  const learned = { key, target };
+  for (const fn of learnListeners) { try { fn(learned); } catch { /* ukládání nesmí shodit párování */ } }
+  return learned;
+}
+
+/** Obnoví naučené aliasy z databáze (řádky { key, target }). */
+function restoreAliases(rows) {
+  for (const r of rows || []) if (r && r.key && r.target && !has(ALIASES, r.key)) LEARNED.set(r.key, r.target);
+}
+
+/** Zaregistruje funkci, která se zavolá při každém novém naučeném aliasu (uložení do databáze). */
+function onLearn(fn) { learnListeners.push(fn); }
+
+/** Jen pro testy: zapomene všechny naučené aliasy a odběratele. */
+function resetLearned() { LEARNED.clear(); learnListeners.length = 0; }
 
 /**
  * Totéž co Python difflib.SequenceMatcher(None, a, b).ratio(): 2·M / T, kde M je počet znaků
@@ -109,4 +155,4 @@ function sameMatch(homeA, awayA, homeB, awayB) {
   return (h + a) / 2;
 }
 
-module.exports = { normalize, teamSimilarity, sameMatch };
+module.exports = { normalize, normalizeBase, teamSimilarity, sameMatch, learnAlias, restoreAliases, onLearn, resetLearned };

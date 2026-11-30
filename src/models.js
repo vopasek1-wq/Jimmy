@@ -1,7 +1,7 @@
 // Sdílené konstanty a pomocné funkce pro tipy.
 "use strict";
 
-const { normalize } = require("./names");
+const { normalizeBase } = require("./names");
 const { utcDateOf } = require("./timeutil");
 
 const UPCOMING = "upcoming";
@@ -14,7 +14,7 @@ const SOURCE_SOFASCORE = "SofaScore";
 
 /** Identita tipu napříč opakovanými načteními (den zápasu v UTC + týmy + trh). */
 function tipKey(t) {
-  return [utcDateOf(t.kickoff), normalize(t.home), normalize(t.away), t.tipCode].join("|");
+  return [utcDateOf(t.kickoff), normalizeBase(t.home), normalizeBase(t.away), t.tipCode].join("|");
 }
 
 

@@ -18,7 +18,9 @@ vydání **`tipy-latest`**:
 > `https://github.com/vopasek1-wq/Jimmy/releases/download/tipy-latest/FotbalTipy.exe`
 
 1. Stáhněte `FotbalTipy.exe` a dvakrát na něj klikněte. Nic se neinstaluje.
-2. Pokud Windows SmartScreen zobrazí varování (aplikace není podepsaná): **Další informace → Přesto spustit**.
+2. Pokud Windows SmartScreen zobrazí varování (aplikace není podepsaná): **Další informace → Přesto spustit**. Pokud se aplikace vůbec
+   neotevře, protože „není důvěryhodná“: pravým tlačítkem na soubor → **Vlastnosti** → dole zaškrtnout **Odblokovat** → OK (nebo v PowerShellu
+   `Unblock-File .\FotbalTipy.exe`). Stačí jednou: další verze si aplikace stahuje sama (tlačítko **Aktualizovat**) a takový soubor Windows neblokují.
 3. Okno se otevře hned s posledními uloženými daty a tipy se na pozadí stáhnou (obvykle 20–40 s). Když jsou
    uložená data mladší než 15 minut, znovu se nestahuje. Okno se vždy otevře maximalizované, a to na monitoru, kde bylo naposledy (poloha se ukládá do `window.json` ve složce dat; když monitor není připojený, otevře se na hlavním).
 4. **Nová verze:** aplikace při startu (a pak každých 6 hodin) zjistí na GitHubu, jestli je ve vydání `tipy-latest` novější
@@ -111,6 +113,8 @@ Záložka **Tikety** nechá Gemini poskládat kombinace (tikety) z tipů v Přeh
 **Záložka Tikety (jen vytváření):** vlevo je ovládání (**Vytvořit pro Dnes / Zítra**, **Vytvořit tikety (AI)**) a tikety pro zvolený den. U každého tiketu je jistota a shrnutí od AI, u každého zápasu konečné skóre a kurz; dole kurz tiketu, pravděpodobnost a zisk. Pod tikety je seznam **Nezařazeno do tiketů** s důvodem, proč zápas do tiketu nepřišel. Vpravo je po kliknutí na zápas (v tiketu i v seznamu nezařazených) stejná karta jako v Přehledu (pravděpodobnost, kurz, odkazy, forma, vzájemné zápasy, koláče gólů, absence) se zdůvodněním od AI.
 
 **Záložka Vyhodnocení:** vlevo je souhrn za zvolené období (**Zítra / Dnes / Včera / 7 dní / Vše**: počet tiketů, kolik vyhrálo / prohrálo / bylo vráceno, úspěšnost a odhad zdrojů, průměrný kurz tiketu, zisk při vkladu 1 na tiket s ROI) a seznam tiketů s výsledkem (Vyhráno / Prohráno / Vráceno / Čeká) a značkou ✓ / ✗ / ↺ u každého zápasu. Prohra jednoho zápasu znamená prohru celého tiketu, vrácený zápas se z kurzu vyjme. Vpravo je **slovní vyhodnocení**: rozbor vyhodnocených tiketů od Gemini (co je špatně, na co si dát pozor), poslední rozbor zůstane i po restartu.
+**Názvy týmů se učí samy:** když se zápas na SofaScore nenajde podle obou jmen, ale sedí čas (±15 min) a jeden tým a je takový zápas jediný, aplikace ho spáruje a druhý název si zapamatuje (tabulka `aliases` v databázi, výpis v diagnostice Ctrl+Shift+D). Příště už se páruje obyčejně; klíč tipu se tím nemění, takže se tipy nezdvojují. Stálé aliasy jsou v `src/names.js`.
+
 Výsledek se hledá postupně: 1) SofaScore (podle uloženého ID, v soutěži, mezi všemi zápasy dne), 2) záloha – stránka zápasu na Scores24 (odkaz je uložený u tipu; skóre po základní hrací době, stav a počty rohů). Co se nenajde ani tam, zůstane čekat; stručný důvod („zápas se na SofaScore nenašel; Scores24: zápas ještě neskončil“…) je v detailu tipu (řádek „Bez výsledku“) a jako tip nad pomlčkou v Historii, podrobnosti v `vysledky-diagnostika.txt` (Ctrl+Shift+D).
 Výsledky zápasů se ze SofaScore zjišťují samy (při každém stahování tipů a na pozadí při otevření Historie nebo Vyhodnocení, nejvýš jednou za 5 minut) a tikety se podle nich přepočítají; žádné tlačítko k tomu netřeba.
 

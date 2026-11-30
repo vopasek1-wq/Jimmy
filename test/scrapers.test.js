@@ -290,6 +290,35 @@ test("SofaScore: rohy a žluté karty ze statistik zápasu (celý zápas), bez s
   assert.deepEqual(await client.matchStats(2), { corners: null, yellowCards: null });
   assert.deepEqual(client.errors, []);
 });
+test("SofaScore: zápas se najde i při jinak zapsaném názvu jednoho týmu (čas + druhý tým), název se zapamatuje", async () => {
+  const names = require("../src/names");
+  names.resetLearned();
+  try {
+    const learned = [];
+    names.onLearn((l) => learned.push(l));
+    const events = [
+      sofaEvent(31, "Quest Warriors Elite", "Olympique Marcquois", TS + 120),   // stejná hodina, jiný čas než ostatní
+      sofaEvent(32, "Dijon", "Nancy", TS + 4 * 3600),
+    ];
+    const http = { async getJson(url) { return /unique-tournament/.test(url) ? { events } : { events: [] }; } };
+    const client = new sofascore.SofaScoreClient(http);
+    const ko = new Date(TS * 1000);
+    const ev = await client.find(1, "QWE", "Olympique Marcquois", ko);
+    assert.equal(ev && ev.id, 31);
+    assert.deepEqual(learned, [{ key: "qwe", target: "quest warriors elite" }]);
+    assert.ok(names.sameMatch("QWE", "Olympique Marcquois", "Quest Warriors Elite", "Olympique Marcquois") >= 0.9);
+    // dva zápasy ve stejný čas s týmem, který sedí → nejednoznačné, nic se nespáruje ani nenaučí
+    names.resetLearned();
+    const twin = [sofaEvent(41, "Aaa United", "Foo Town", TS + 60), sofaEvent(42, "Bbb Rovers", "Foo Town", TS + 120)];
+    const c2 = new sofascore.SofaScoreClient({ async getJson(url) { return /unique-tournament/.test(url) ? { events: twin } : { events: [] }; } });
+    assert.equal(await c2.find(1, "Něco", "Foo Town", ko), null);
+    // jiný čas (o hodinu později) → žádná záložní shoda
+    const late = new sofascore.SofaScoreClient({ async getJson(url) { return /unique-tournament/.test(url) ? { events: [sofaEvent(51, "Xyz City", "Foo Town", TS + 3600)] } : { events: [] }; } });
+    assert.equal(await late.find(1, "Něco", "Foo Town", ko), null);
+  } finally {
+    names.resetLearned();
+  }
+});
 test("SofaScore: describeMiss ukáže nejbližší zápas a chybu seznamu dne (pro diagnostiku nenalezených zápasů)", async () => {
   const http = { async getJson(url) { return /sport\/football/.test(url) ? { events: [] } : { events: [sofaEvent(21, "Brondby IF", "Dinamo Tbilisi", TS + 1800)] }; } };
   const client = new sofascore.SofaScoreClient(http);

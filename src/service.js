@@ -17,6 +17,7 @@ const { tidy } = require("./housekeeping");
 const { buildDiagnostics } = require("./diagnostics");
 const { resultOk } = require("./models");
 const { fmtStamp, localDate, todayLocal } = require("./timeutil");
+const { restoreAliases, onLearn } = require("./names");
 
 /** Tip → prostý objekt pro okno (data jako řetězce, plus pomocná pole). */
 function serializeTip(t) {
@@ -36,6 +37,8 @@ function serializeTip(t) {
 class TipService {
   constructor({ dbFile, http, browser }) {
     this.db = new Database(dbFile);
+    restoreAliases(this.db.learnedAliases());                                  // názvy týmů, které se aplikace dřív naučila
+    onLearn(({ key, target }) => this.db.saveAlias(key, target));              // a každý nový se uloží
     this.dataDir = path.dirname(dbFile);
     this.goalsCache = new GoalsCache(path.join(this.dataDir, "forebet-goals-v2.json"));
     this.statsCache = new Map(); // statistiky zápasů pro tikety (jen za běhu aplikace)
@@ -213,7 +216,7 @@ class TipService {
   /** Diagnostika pro vývojáře (text); uloží se i do `ladeni/diagnostika.txt`. */
   diagnosticsText(info) {
     const dir = path.join(this.dataDir, "ladeni");
-    const text = buildDiagnostics({ ...info, run: this.db.latestRun(), tips: this.db.tipsOfLatestRun(), dir });
+    const text = buildDiagnostics({ ...info, run: this.db.latestRun(), tips: this.db.tipsOfLatestRun(), dir, aliases: this.db.learnedAliases() });
     try {
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, "diagnostika.txt"), text, "utf8");

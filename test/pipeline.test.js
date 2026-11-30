@@ -396,6 +396,14 @@ test("updateResults: tip bez výsledku dostane stručný důvod, který zmizí, 
   assert.deepEqual([after.outcome, after.resultNote], ["loss", ""]);   // vyhodnoceno → poznámka pryč
 });
 
+test("databáze: naučené názvy týmů se ukládají a čtou", () => {
+  const db = memDb();
+  assert.deepEqual(db.learnedAliases(), []);
+  db.saveAlias("ocpam", "olympique charleville");
+  db.saveAlias("ocpam", "olympique charleville prix");   // přepíše
+  assert.deepEqual(db.learnedAliases().map(({ key, target }) => [key, target]), [["ocpam", "olympique charleville prix"]]);
+});
+
 test("updateResults: odložený zápas dostane stav „postponed“ a vrácenou sázku, příště se už nezjišťuje", async () => {
   const db = memDb();
   const ko = new Date(Date.now() - 5 * 3600e3);

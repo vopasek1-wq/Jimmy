@@ -56,6 +56,11 @@ CREATE TABLE IF NOT EXISTS tips (
     created_at      TEXT NOT NULL,
     updated_at      TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS aliases (
+    key        TEXT PRIMARY KEY,
+    target     TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS tickets (
     id                INTEGER PRIMARY KEY AUTOINCREMENT,
     created_at        TEXT NOT NULL,
@@ -226,6 +231,17 @@ class Database {
   /** Stručný důvod, proč tip zatím nemá výsledek (zobrazí se u tipu); prázdný text poznámku smaže. */
   setResultNote(tipId, note) {
     this.db.prepare("UPDATE tips SET result_note=? WHERE id=?").run(note || null, tipId);
+  }
+
+  /** Naučený název týmu (viz names.learnAlias): klíč → cíl. */
+  saveAlias(key, target) {
+    this.db.prepare("INSERT OR REPLACE INTO aliases (key, target, created_at) VALUES (?, ?, ?)").run(key, target, new Date().toISOString());
+  }
+
+  /** Naučené názvy týmů, nejstarší první: [{ key, target, createdAt }]. */
+  learnedAliases() {
+    return this.db.prepare("SELECT key, target, created_at FROM aliases ORDER BY created_at, key").all()
+      .map((r) => ({ key: r.key, target: r.target, createdAt: r.created_at }));
   }
 
   setOutcome(tipId, outcome, source = "manual") {

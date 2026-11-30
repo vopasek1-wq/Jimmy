@@ -44,7 +44,8 @@ test("replaceScript: čeká na proces, ošetří apostrofy v cestách a vybere z
   assert.match(script, /Wait-Process -Id 4321/);
   assert.match(script, /\$to = 'C:\\Users\\O''Brien\\Fotbal Tipy\.exe'/);
   assert.match(script, /Start-Process -FilePath \$to/);
-  assert.match(script, /else \{ Start-Process -FilePath \$from \}/);
+  assert.match(script, /else \{ Unblock-File -LiteralPath \$from; Start-Process -FilePath \$from \}/);
+  assert.match(script, /Unblock-File -LiteralPath \$to/);
   const args = powershellArgs(script);
   assert.equal(args.at(-2), "-EncodedCommand");
   assert.equal(Buffer.from(args.at(-1), "base64").toString("utf16le"), script);

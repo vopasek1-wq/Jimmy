@@ -79,11 +79,13 @@ function replaceScript({ pid, from, to }) {
     `$from = ${psQuote(from)}`,
     `$to = ${psQuote(to)}`,
     `Wait-Process -Id ${Number(pid)} -Timeout 60`,
+    "Unblock-File -LiteralPath $from",
     "$ok = $false",
     "for ($i = 0; $i -lt 60 -and -not $ok; $i++) {",
     "  try { Copy-Item -LiteralPath $from -Destination $to -Force -ErrorAction Stop; $ok = $true } catch { Start-Sleep -Milliseconds 500 }",
     "}",
-    "if ($ok) { Remove-Item -LiteralPath $from -Force; Start-Process -FilePath $to } else { Start-Process -FilePath $from }",
+    // soubor stažený aplikací nemá značku „z internetu“ (Windows by jinak ukázalo varování); Unblock-File ji pro jistotu odstraní
+    "if ($ok) { Unblock-File -LiteralPath $to; Remove-Item -LiteralPath $from -Force; Start-Process -FilePath $to } else { Unblock-File -LiteralPath $from; Start-Process -FilePath $from }",
   ].join("\r\n");
 }
 

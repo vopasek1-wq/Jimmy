@@ -23,7 +23,7 @@ const FILES = [
 ];
 
 /** @param {object} o { version, electron, platform, run, tips, dir, now } */
-function buildDiagnostics({ version, electron, platform, run, tips = [], dir, now = new Date() }) {
+function buildDiagnostics({ version, electron, platform, run, tips = [], dir, aliases = [], now = new Date() }) {
   const out = [`FOTBALOVÉ TIPY – DIAGNOSTIKA (${now.toISOString()})`, `Verze ${version}, Electron ${electron}, ${platform}`, ""];
   if (run) {
     out.push(`Poslední stažení: ${run.finishedAt instanceof Date ? run.finishedAt.toISOString() : run.finishedAt}`);
@@ -40,6 +40,8 @@ function buildDiagnostics({ version, electron, platform, run, tips = [], dir, no
     out.push("", `===== ${name} =====`);
     out.push(text === null ? "(soubor není)" : text.trimEnd());
   }
+  out.push("", `===== naučené názvy týmů (${aliases.length}) =====`);
+  out.push(aliases.length ? aliases.slice(-40).map((a) => `${a.key} → ${a.target}`).join("\n") : "(zatím žádné)");
   return `${out.join("\n")}\n`;
 }
 

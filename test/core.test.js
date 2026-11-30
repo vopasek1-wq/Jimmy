@@ -7,12 +7,13 @@ const assert = require("node:assert/strict");
 const config = require("../src/config");
 const { parseOdds, estimateOdds } = require("../src/odds");
 const { normalizePick, evaluate, forebetProbability, WIN, LOSS, VOID } = require("../src/markets");
-const { normalize, teamSimilarity, sameMatch } = require("../src/names");
+const { normalize, normalizeBase, teamSimilarity, sameMatch, learnAlias, restoreAliases, onLearn, resetLearned } = require("../src/names");
 const { rejectReason, splitByFilters, probabilityClass, HIGH, MID } = require("../src/filters");
 const passesFilters = (tip) => rejectReason(tip) === null;
 const applyFilters = (tips) => splitByFilters(tips).passed;
 const { localDate, fmtStamp, addDays, utcDateTime } = require("../src/timeutil");
 const golden = require("./fixtures/golden.json");
+const { tipKey } = require("../src/models");
 
 const near = (a, b) => (a === null || b === null ? a === b : Math.abs(a - b) < 1e-9);
 
@@ -179,6 +180,30 @@ test("žluté karty: kód, popisek a vyhodnocení z počtů v podrobnostech záp
   assert.equal(evaluate("YO4.5", 1, 0, yc(3, 2)), "win");
   assert.equal(evaluate("YAU1.5", 1, 0, yc(3, 2)), "loss");
   assert.equal(evaluate("YO4.5", 1, 0, { corners: { home: 5, away: 5 } }), null);    // bez počtu karet zůstává ručně
+});
+test("názvy týmů: naučený alias se projeví v porovnávání, ne v klíči tipu; stálé aliasy se nepřepisují", () => {
+  resetLearned();
+  try {
+    const seen = [];
+    onLearn((l) => seen.push(l));
+    assert.ok(sameMatch("Nějaký Klub", "Sparta", "Jiný Název FC", "Sparta") < 0.9);
+    const keyBefore = tipKey({ kickoff: new Date(Date.UTC(2026, 10, 30, 18)), home: "Nějaký Klub", away: "Sparta", tipCode: "1" });
+    assert.deepEqual(learnAlias("Nějaký Klub", "Jiný Název FC"), { key: "nejaky klub", target: "jiny nazev" });
+    assert.deepEqual(seen, [{ key: "nejaky klub", target: "jiny nazev" }]);
+    assert.ok(sameMatch("Nějaký Klub", "Sparta", "Jiný Název FC", "Sparta") >= 0.9);
+    assert.equal(normalize("Nějaký Klub"), "jiny nazev");
+    assert.equal(normalizeBase("Nějaký Klub"), "nejaky klub");                 // klíč tipu se učením nemění
+    assert.equal(tipKey({ kickoff: new Date(Date.UTC(2026, 10, 30, 18)), home: "Nějaký Klub", away: "Sparta", tipCode: "1" }), keyBefore);
+    assert.equal(learnAlias("Nějaký Klub", "Jiný Název FC"), null);            // podruhé není co učit
+    assert.equal(learnAlias("Man City", "Manchester City FC"), null);          // stálý alias se nepřepíše
+    assert.equal(learnAlias("AB", "Něco Jiného"), null);                       // příliš krátký název
+    resetLearned();
+    assert.equal(normalize("Nějaký Klub"), "nejaky klub");
+    restoreAliases([{ key: "nejaky klub", target: "jiny nazev" }]);
+    assert.equal(normalize("Nějaký Klub"), "jiny nazev");
+  } finally {
+    resetLearned();
+  }
 });
 test("filtr: jen sledované ligy", () => {
   assert.equal(passesFilters(mk({ leagueKey: "MLS" })), false);
