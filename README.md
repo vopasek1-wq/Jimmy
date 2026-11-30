@@ -26,7 +26,7 @@ vydání **`tipy-latest`**:
 4. **Nová verze:** aplikace při startu (a pak každých 6 hodin) zjistí na GitHubu, jestli je ve vydání `tipy-latest` novější
    sestavení. Pokud ano, v horní liště se objeví štítek **Nová verze**. Klik na štítek (nebo na tlačítko **Aktualizace** vlevo dole,
    které se změní na „Aktualizovat na N“) aplikaci **aktualizuje jedním klikem**: stáhne nový `FotbalTipy.exe` (průběh je v tlačítku),
-   ukončí se, přepíše jím soubor, ze kterého byla spuštěná, a sama se znovu spustí; data (databáze, klíč) zůstávají. Funguje u
+   ukončí se, nová verze (spuštěná s parametrem `--finish-update`) počká na konec staré, zkopíruje se přes soubor, ze kterého byla stará spuštěná, a sama se znovu spustí (bez PowerShellu a skriptů; průběh je v `%APPDATA%\FotbalTipy\update.log`); data (databáze, klíč) zůstávají. Funguje u
    přenosného `FotbalTipy.exe`; kdyby se něco nepovedlo (nedostupný GitHub, soubor jen pro čtení…), otevře se stažení v prohlížeči
    jako dřív. Klik na **Aktualizace** vyhledá novou verzi a když ji najde, rovnou ji stáhne a nainstaluje (bez dalšího kliknutí). Když novější sestavení není, tlačítko se zezelená a změní na „Máš aktuální verzi“
    (pod ním je číslo vaší verze; další klik zkontroluje znovu). Verze aplikace je `1.0.<číslo sestavení>` (workflow ho dosadí z čísla běhu).

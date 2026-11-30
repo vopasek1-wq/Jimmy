@@ -1,5 +1,5 @@
-// Samoaktualizace přenosné aplikace (portable .exe): stáhne nové FotbalTipy.exe z vydání „tipy-latest“, po ukončení
-// aplikace přepíše jím spuštěný soubor a spustí ho znovu. Nic z toho se nedělá, pokud něco nesedí (vývojová verze,
+// Samoaktualizace přenosné aplikace (portable .exe): stáhne nové FotbalTipy.exe z vydání „tipy-latest“, spustí ho s parametrem
+// --finish-update; nová aplikace počká na konec staré, zkopíruje se přes spuštěný soubor a spustí se znovu (žádný PowerShell ani skript). Nic z toho se nedělá, pokud něco nesedí (vývojová verze,
 // jiný systém, chyba stahování) – okno pak nabídne stažení v prohlížeči jako dřív.
 "use strict";
 
@@ -67,39 +67,38 @@ async function downloadFile({ fetchFn, url, file, minBytes = MIN_BYTES, onProgre
   }
 }
 
-const psQuote = (s) => `'${String(s).replace(/'/g, "''")}'`;
+const FINISH_FLAG = "--finish-update";
+
+/** Z argumentů spuštění pozná „dokončovací“ běh nové verze: --finish-update <pid staré aplikace> <cesta k přepsání>. */
+function parseFinishArgs(argv) {
+  const i = (argv || []).indexOf(FINISH_FLAG);
+  if (i < 0) return null;
+  const pid = Number(argv[i + 1]);
+  const target = argv[i + 2];
+  return Number.isInteger(pid) && pid > 0 && target ? { pid, target } : null;
+}
+
+/** Běží proces s tímto PID? (signál 0 nic neposílá, jen zjišťuje existenci) */
+function isProcessRunning(pid) {
+  try { process.kill(pid, 0); return true; } catch (err) { return err.code === "EPERM"; }
+}
 
 /**
- * Skript PowerShellu: počká na ukončení aplikace (a přenosného spouštěče, který soubor ještě chvíli drží), přepíše
- * `to` novým souborem `from` a spustí ho. Nejde-li soubor přepsat ani za 30 s, spustí se aspoň stažená verze.
+ * Dokončení aktualizace v nově spuštěné (stažené) aplikaci, bez pomocných skriptů: počká, až stará aplikace skončí, a zkopíruje
+ * svůj vlastní soubor `source` přes `target` (spouštěč, který soubor ještě chvíli drží, se zkouší opakovaně).
+ * Vrací { ok } nebo { ok: false, error }.
  */
-function replaceScript({ pid, from, to }) {
-  return [
-    "$ErrorActionPreference = 'SilentlyContinue'",
-    `$from = ${psQuote(from)}`,
-    `$to = ${psQuote(to)}`,
-    "$log = Join-Path (Split-Path $from) 'update.log'",
-    "function Log($m) { Add-Content -LiteralPath $log -Value (\"{0:HH:mm:ss} {1}\" -f (Get-Date), $m) }",
-    "Set-Content -LiteralPath $log -Value ''",
-    `Log \"start, čekám na proces ${Number(pid)}; z: $from; do: $to\"`,
-    `Wait-Process -Id ${Number(pid)} -Timeout 60`,
-    "Log 'aplikace skončila'",
-    "Unblock-File -LiteralPath $from",
-    "$ok = $false",
-    "for ($i = 0; $i -lt 60 -and -not $ok; $i++) {",
-    "  try { Copy-Item -LiteralPath $from -Destination $to -Force -ErrorAction Stop; $ok = $true } catch { $err = $_.Exception.Message; Start-Sleep -Milliseconds 500 }",
-    "}",
-    // soubor stažený aplikací nemá značku „z internetu“ (Windows by jinak ukázalo varování); Unblock-File ji pro jistotu odstraní
-    "if ($ok) { Log 'soubor přepsán'; Unblock-File -LiteralPath $to; Remove-Item -LiteralPath $from -Force; $run = $to } else { Log \"přepsání se nepovedlo: $err\"; $run = $from }",
-    "try { Start-Process -FilePath $run -WorkingDirectory (Split-Path $run) -ErrorAction Stop; Log \"spuštěno: $run\" }",
-    // nejde-li program spustit (blokuje ho systém), otevře se aspoň složka s ním, ať je vidět, co se stalo
-    "catch { Log \"spuštění se nepovedlo: $($_.Exception.Message)\"; Start-Process explorer.exe -ArgumentList \"/select,`\"$run`\"\" }",
-  ].join("\r\n");
+async function finishUpdate({ pid, source, target, isRunning = isProcessRunning, copyFile = fs.copyFileSync, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => {}, waitMs = 60000, retries = 60, stepMs = 500 }) {
+  if (!source || !target) return { ok: false, error: "chybí cesta k souboru" };
+  if (path.resolve(source).toLowerCase() === path.resolve(target).toLowerCase()) return { ok: false, error: "nová aplikace běží ze stejného souboru" };
+  log(`čekám na ukončení staré aplikace (pid ${pid}); z: ${source}; do: ${target}`);
+  for (let waited = 0; isRunning(pid) && waited < waitMs; waited += stepMs) await sleep(stepMs);
+  if (isRunning(pid)) log("stará aplikace pořád běží, zkouším přepsat i tak");
+  let error = "";
+  for (let i = 0; i < retries; i++) {
+    try { copyFile(source, target); log("soubor přepsán"); return { ok: true }; } catch (err) { error = String((err && err.message) || err); await sleep(stepMs); }
+  }
+  return { ok: false, error };
 }
 
-/** Argumenty pro spuštění powershell.exe se skriptem (kódovaným, aby se nemusely řešit uvozovky v cestách). */
-function powershellArgs(script) {
-  return ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")];
-}
-
-module.exports = { MIN_BYTES, planInstall, downloadFile, replaceScript, powershellArgs };
+module.exports = { MIN_BYTES, FINISH_FLAG, planInstall, downloadFile, parseFinishArgs, finishUpdate };

@@ -17,7 +17,7 @@ const { TipService } = require("./src/service");
 const { askGemini, generate } = require("./src/analysis");
 const { createTickets, answerCache, answerKey } = require("./src/tickets");
 const { checkForUpdate } = require("./src/updates");
-const { planInstall, downloadFile, replaceScript, powershellArgs } = require("./src/selfupdate");
+const { planInstall, downloadFile, parseFinishArgs, finishUpdate, FINISH_FLAG } = require("./src/selfupdate");
 const { spawn } = require("node:child_process");
 const { loadState, saveState, pickBounds } = require("./src/windowstate");
 
@@ -172,11 +172,13 @@ ipcMain.handle("update:install", safe(async (event) => {
   try {
     const file = path.join(app.getPath("temp"), "FotbalTipy-update", "FotbalTipy.exe");
     const progress = (pct) => { if (!event.sender.isDestroyed()) event.sender.send("update:progress", pct); };
+    try { fs.rmSync(file, { force: true }); } catch { /* zbytek staré aktualizace; stahování ho případně přepíše */ }
     await downloadFile({ fetchFn: (url, init) => net.fetch(url, init), url: (update && update.url) || config.DOWNLOAD_URL, file, onProgress: progress });
-    const child = spawn("powershell.exe", powershellArgs(replaceScript({ pid: process.pid, from: file, to: plan.target })), { detached: true, stdio: "ignore", windowsHide: true });
-    child.on("error", (err) => console.error(err));
+    // Nová aplikace se spustí s parametrem --finish-update, počká na konec této, přepíše jí spuštěný soubor a spustí se znovu.
+    const child = spawn(file, [FINISH_FLAG, String(process.pid), plan.target], { detached: true, stdio: "ignore" });
+    await new Promise((resolve, reject) => { child.once("spawn", resolve); child.once("error", reject); }); // nejde-li spustit, skončí chybou a okno nabídne prohlížeč
     child.unref();
-    setTimeout(() => app.quit(), 400); // skript počká na ukončení aplikace
+    setTimeout(() => app.quit(), 400);
     return true;
   } catch (err) {
     installing = false;
@@ -260,6 +262,7 @@ ipcMain.handle("history:list", safe((_e, days) => service.history(days ?? null))
 ipcMain.handle("history:evaluate", safe((event) => service.evaluate(progressTo(event))));
 
 /* ---------- Životní cyklus ---------- */
+function bootstrap() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
@@ -292,4 +295,30 @@ if (!app.requestSingleInstanceLock()) {
     service?.close();
     if (process.platform !== "darwin") app.quit();
   });
+}
+}
+
+// Dokončení aktualizace: tohle je nově stažená verze spuštěná starou aplikací. Bez okna počká na konec staré, přepíše jí spuštěný soubor
+// a spustí ho; když se přepsání nepovede, běží dál normálně (z dočasné složky). Průběh se zapisuje do update.log ve složce dat.
+const finishArgs = parseFinishArgs(process.argv);
+if (finishArgs) {
+  app.whenReady().then(async () => {
+    const logFile = path.join(app.getPath("userData"), "update.log");
+    const log = (message) => { try { fs.appendFileSync(logFile, `${new Date().toISOString()} ${message}\n`); } catch { /* záznam není nutný */ } };
+    try {
+      const result = await finishUpdate({ pid: finishArgs.pid, source: process.env.PORTABLE_EXECUTABLE_FILE, target: finishArgs.target, log });
+      if (result.ok) {
+        spawn(finishArgs.target, [], { detached: true, stdio: "ignore" }).unref();
+        log("spuštěna aktualizovaná aplikace");
+        app.quit();
+        return;
+      }
+      log(`přepsání se nepovedlo (${result.error}), pokračuji z dočasného souboru`);
+    } catch (err) {
+      log(`chyba: ${err && err.message}`);
+    }
+    bootstrap();
+  });
+} else {
+  bootstrap();
 }

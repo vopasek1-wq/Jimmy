@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { planInstall, downloadFile, replaceScript, powershellArgs } = require("../src/selfupdate");
+const { planInstall, downloadFile, parseFinishArgs, finishUpdate, FINISH_FLAG } = require("../src/selfupdate");
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "selfupd-"));
 const exeBytes = (n) => Buffer.concat([Buffer.from("MZ"), Buffer.alloc(n - 2, 1)]);
@@ -39,16 +39,32 @@ test("downloadFile: HTTP chyba, malý soubor a soubor, který není .exe, se odm
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test("replaceScript: čeká na proces, ošetří apostrofy v cestách a vybere záložní spuštění", () => {
-  const script = replaceScript({ pid: 4321, from: "C:\\Temp\\New.exe", to: "C:\\Users\\O'Brien\\Fotbal Tipy.exe" });
-  assert.match(script, /Wait-Process -Id 4321/);
-  assert.match(script, /\$to = 'C:\\Users\\O''Brien\\Fotbal Tipy\.exe'/);
-  assert.match(script, /\$run = \$to/);
-  assert.match(script, /\$run = \$from/);                 // záložní spuštění staženého souboru
-  assert.match(script, /Unblock-File -LiteralPath \$to/);
-  assert.match(script, /update\.log/);                      // záznam kroků pro hledání chyb
-  assert.match(script, /explorer\.exe/);                    // viditelná záchrana, když se program nespustí
-  const args = powershellArgs(script);
-  assert.equal(args.at(-2), "-EncodedCommand");
-  assert.equal(Buffer.from(args.at(-1), "base64").toString("utf16le"), script);
+test("parseFinishArgs: pozná dokončovací spuštění, jinak null", () => {
+  assert.deepEqual(parseFinishArgs(["x.exe", FINISH_FLAG, "4321", "C:\\Users\\Me\\FotbalTipy.exe"]), { pid: 4321, target: "C:\\Users\\Me\\FotbalTipy.exe" });
+  assert.equal(parseFinishArgs(["x.exe"]), null);
+  assert.equal(parseFinishArgs(["x.exe", FINISH_FLAG, "abc", "t"]), null);
+  assert.equal(parseFinishArgs(["x.exe", FINISH_FLAG, "5"]), null);
+});
+
+test("finishUpdate: počká na konec staré aplikace, přepis zkouší opakovaně a hlásí průběh", async () => {
+  let alive = 3;
+  const copies = [];
+  const logs = [];
+  let failures = 2;
+  const r = await finishUpdate({
+    pid: 7, source: "C:\\Temp\\new.exe", target: "C:\\App\\FotbalTipy.exe", stepMs: 1, sleep: async () => {},
+    isRunning: () => alive-- > 0,
+    copyFile: (a, b) => { if (failures-- > 0) throw new Error("EBUSY"); copies.push([a, b]); },
+    log: (m) => logs.push(m),
+  });
+  assert.deepEqual(r, { ok: true });
+  assert.deepEqual(copies, [["C:\\Temp\\new.exe", "C:\\App\\FotbalTipy.exe"]]);
+  assert.ok(logs.some((l) => /soubor přepsán/.test(l)));
+});
+
+test("finishUpdate: po vyčerpání pokusů vrátí poslední chybu; stejný soubor se nepřepisuje", async () => {
+  const r = await finishUpdate({ pid: 7, source: "a.exe", target: "b.exe", sleep: async () => {}, isRunning: () => false, retries: 3, copyFile: () => { throw new Error("EPERM zamčeno"); } });
+  assert.deepEqual(r, { ok: false, error: "EPERM zamčeno" });
+  assert.match((await finishUpdate({ pid: 7, source: "C:\\A\\x.exe", target: "c:\\a\\X.EXE", sleep: async () => {} })).error, /stejného souboru/);
+  assert.match((await finishUpdate({ pid: 7, source: "", target: "t" })).error, /chybí/);
 });
