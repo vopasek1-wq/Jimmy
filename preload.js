@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld("desktop", {
   update: {
     get: () => ipcRenderer.invoke("update:get"),
     check: () => ipcRenderer.invoke("update:check"),
+    install: () => ipcRenderer.invoke("update:install"),
+    onProgress: (callback) => ipcRenderer.on("update:progress", (_event, percent) => callback(Number(percent))),
     onAvailable: (callback) => ipcRenderer.on("update:available", (_event, info) => callback(info)),
   },
   tickets: {

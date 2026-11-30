@@ -17,6 +17,8 @@ const { TipService } = require("./src/service");
 const { askGemini, generate } = require("./src/analysis");
 const { createTickets, answerCache, answerKey } = require("./src/tickets");
 const { checkForUpdate } = require("./src/updates");
+const { planInstall, downloadFile, replaceScript, powershellArgs } = require("./src/selfupdate");
+const { spawn } = require("node:child_process");
 const { loadState, saveState, pickBounds } = require("./src/windowstate");
 
 const DESIGN_SIZE = { width: 1440, height: 900 };
@@ -141,6 +143,29 @@ async function checkUpdate() {
   await lookForUpdate();
 }
 ipcMain.handle("update:get", () => update);
+
+// Aktualizace jedním klikem: stáhne nové FotbalTipy.exe, aplikaci ukončí, přepíše jím spuštěný soubor a spustí ho znovu.
+// Co nejde (vývojová verze, chyba stahování), skončí chybou – okno pak otevře stažení v prohlížeči.
+let installing = false;
+ipcMain.handle("update:install", safe(async (event) => {
+  if (installing) throw new Error("Aktualizace už běží.");
+  const plan = planInstall({ platform: process.platform, isPackaged: app.isPackaged, env: process.env });
+  if (plan.reason) throw new Error(plan.reason);
+  installing = true;
+  try {
+    const file = path.join(app.getPath("temp"), "FotbalTipy-update", "FotbalTipy.exe");
+    const progress = (pct) => { if (!event.sender.isDestroyed()) event.sender.send("update:progress", pct); };
+    await downloadFile({ fetchFn: (url, init) => net.fetch(url, init), url: (update && update.url) || config.DOWNLOAD_URL, file, onProgress: progress });
+    const child = spawn("powershell.exe", powershellArgs(replaceScript({ pid: process.pid, from: file, to: plan.target })), { detached: true, stdio: "ignore", windowsHide: true });
+    child.on("error", (err) => console.error(err));
+    child.unref();
+    setTimeout(() => app.quit(), 400); // skript počká na ukončení aplikace
+    return true;
+  } catch (err) {
+    installing = false;
+    throw err;
+  }
+}));
 
 
 /* ---------- Tipy ---------- */

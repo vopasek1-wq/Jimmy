@@ -110,6 +110,7 @@ let upToDate = false;    // poslední kontrola potvrdila, že je to nejnovějš�
 
 const updateBtnIcon = $(".side-btn__icon", updateBtn);
 let updateIcon = "refresh-cw";
+let installPercent = null; // průběh stahování nové verze (0–100), null = nestahuje se
 
 function renderUpdateBtn(checking = false) {
   updateBtn.disabled = checking;
@@ -122,10 +123,10 @@ function renderUpdateBtn(checking = false) {
     updateBtnIcon.innerHTML = `<i data-lucide="${icon}"></i>`;
     renderIcons();
   }
-  updateBtnLabel.textContent = checking ? "Hledám…" : updateInfo ? `Stáhnout verzi ${updateInfo.latest}` : upToDate ? "Máš aktuální verzi" : "Aktualizace";
-  updateBtnSub.textContent = checking ? "kontroluji GitHub" : updateInfo ? "klikni pro stažení" : appBuild ? `verze ${appBuild}` : upToDate ? "nejnovější verze" : "Vyhledat novou verzi";
+  updateBtnLabel.textContent = installPercent !== null ? `Stahuji ${installPercent} %` : checking ? "Hledám…" : updateInfo ? `Aktualizovat na ${updateInfo.latest}` : upToDate ? "Máš aktuální verzi" : "Aktualizace";
+  updateBtnSub.textContent = installPercent !== null ? "pak se sama restartuje" : checking ? "kontroluji GitHub" : updateInfo ? "klikni pro aktualizaci" : appBuild ? `verze ${appBuild}` : upToDate ? "nejnovější verze" : "Vyhledat novou verzi";
   updateBtn.title = checking ? "Hledám novou verzi programu…"
-    : updateInfo ? `Je k dispozici verze ${updateInfo.latest} (máš ${updateInfo.current}). Klikni pro stažení.` : upToDate ? "Máš nejnovější verzi programu. Klikni pro novou kontrolu." : "Vyhledat novou verzi programu";
+    : updateInfo ? `Je k dispozici verze ${updateInfo.latest} (máš ${updateInfo.current}). Klikni pro aktualizaci.` : upToDate ? "Máš nejnovější verzi programu. Klikni pro novou kontrolu." : "Vyhledat novou verzi programu";
 }
 
 function showUpdate(info) {
@@ -134,15 +135,28 @@ function showUpdate(info) {
   upToDate = false;
   updateChip.hidden = false;
   $("span", updateChip).textContent = `Nová verze ${info.latest}`;
-  updateChip.title = `Je k dispozici verze ${info.latest} (máš ${info.current}). Klikni pro stažení.`;
+  updateChip.title = `Je k dispozici verze ${info.latest} (máš ${info.current}). Klikni pro aktualizaci.`;
   renderUpdateBtn();
 }
 
 function downloadUpdate() {
-  if (!updateInfo) return;
-  openExternal(updateInfo.url);
-  toast("Stažení se otevřelo v prohlížeči. Po stažení zavři aplikaci a spusť nový FotbalTipy.exe.");
+  if (!updateInfo || installPercent !== null) return;
+  // Přenosná aplikace se aktualizuje sama (stáhne, ukončí se, přepíše se a znovu spustí); jinak se otevře stažení v prohlížeči.
+  const inBrowser = (reason = "") => {
+    openExternal(updateInfo.url);
+    toast(`${reason ? `Automatická aktualizace nešla (${reason}). ` : ""}Stažení se otevřelo v prohlížeči. Po stažení zavři aplikaci a spusť nový FotbalTipy.exe.`, reason ? "error" : "");
+  };
+  if (!(bridge && bridge.update.install)) { inBrowser(); return; }
+  installPercent = 0;
+  renderUpdateBtn();
+  bridge.update.install().then((res) => {
+    if (res.ok) { toast("Nová verze je stažená, aplikace se restartuje…"); return; }   // aplikace se vzápětí sama ukončí
+    installPercent = null;
+    renderUpdateBtn();
+    inBrowser(res.error);
+  });
 }
+if (bridge && bridge.update.onProgress) bridge.update.onProgress((pct) => { installPercent = pct; renderUpdateBtn(); });
 
 updateChip.addEventListener("click", downloadUpdate);
 updateBtn.addEventListener("click", async () => {
@@ -154,7 +168,7 @@ updateBtn.addEventListener("click", async () => {
   upToDate = Boolean(res.ok && !res.data.available);
   renderUpdateBtn();
   if (!res.ok) toast(res.error, "error");
-  else if (res.data.available) toast(`Je k dispozici verze ${res.data.latest} (máš ${res.data.current}). Klikni na „Stáhnout“.`);
+  else if (res.data.available) toast(`Je k dispozici verze ${res.data.latest} (máš ${res.data.current}). Klikni na „Aktualizovat“.`);
 });
 if (bridge) {
   bridge.update.onAvailable(showUpdate);
