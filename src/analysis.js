@@ -136,8 +136,8 @@ function buildTicketsPrompt(settled, { groups = null, calibration = null } = {})
   return `Tady jsou moje vyhodnocené tikety z fotbalových tipů (kurz = kombinovaný kurz tiketu, pravdepodobnost_pct = odhad ze součinu pravděpodobností zdroje, `
     + `zisk = výhra − vklad při vkladu 1 na tiket, jedna prohra shodí celý tiket, vrácený zápas se z kurzu vyjme; u každého tipu je výsledek, skóre a původní zdůvodnění z AI):\n\n${JSON.stringify(data)}${stats}\n\n`
     + "Napiš velmi stručné slovní vyhodnocení jen ve dvou částech s krátkým nadpisem v **tučně** (bez úvodu a bez shrnutí „jak tikety dopadly“): "
-    + "1) **Co nefunguje** – nejvýš 3 odrážky, každá nejvýš 20 slov: skupina (typ tipu, soutěž, počet zápasů na tiketu, jistota, pásmo kurzu), které to nevychází, s čísly (odhad × skutečnost, n); konkrétní zápas uveď nejvýš jednou jako příklad v závorce. "
-    + "2) **Pravidla pro nové tikety** – 3 až 5 odrážek, každá nejvýš 20 slov: konkrétní, ověřitelné pravidlo pro výběr tipů a skládání tiketů (např. „tipy typu X zařazuj jen při podpoře SILNÁ“, „nejvýš N zápasy na tiket“, „nekombinuj do kurzu nad K“); každé musí vycházet z čísel ve STATISTIKÁCH nebo z opakovaného vzoru v tiketech. "
+    + "1) **Co nefunguje** – 3 až 4 odrážky, každá nejvýš 30 slov: skupina (typ tipu, soutěž, počet zápasů na tiketu, jistota, pásmo kurzu), které to nevychází, s čísly (odhad × skutečnost, n); konkrétní zápas uveď nejvýš jednou jako příklad v závorce. "
+    + "2) **Pravidla pro nové tikety** – 4 až 6 odrážek, každá nejvýš 35 slov: konkrétní, ověřitelné pravidlo pro výběr tipů a skládání tiketů (např. „tipy typu X zařazuj jen při podpoře SILNÁ“, „nejvýš N zápasy na tiket“, „nekombinuj do kurzu nad K“) a hned za ním krátké zdůvodnění s čísly („protože skutečnost 40 % při odhadu 70 %, n = 8“); každé musí vycházet z čísel ve STATISTIKÁCH nebo z opakovaného vzoru v tiketech. "
     + "Nevymýšlej příčiny, které z dat nevyplývají, a o skupině s méně než 3 tipy nic netvrď. Nepiš obecná varování ani upozornění (riziko ztráty, limity sázení, malý vzorek). Odrážky začínej „- “.";
 }
 

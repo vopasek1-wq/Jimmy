@@ -75,7 +75,7 @@ const cutText = (s, n) => (s.length <= n ? s : `${s.slice(0, n).replace(/\s+\S*$
  * z každého první 3 body, každý nejvýš `maxChars` znaků. Úvodní upozornění a „Jak tikety dopadly“ se vynechají (čísla už AI dostává zvlášť).
  * Když se oddíly nepoznají, vrátí se začátek textu bez markdownu.
  */
-function reviewLessons(text, { perSection = 3, maxChars = 200 } = {}) {
+function reviewLessons(text, { perSection = 3, maxChars = 300 } = {}) {
   const sections = new Map();
   let current = null;
   const plainLines = [];
@@ -89,7 +89,7 @@ function reviewLessons(text, { perSection = 3, maxChars = 200 } = {}) {
     if (!current) continue;
     const item = plain.replace(/^(?:[-•–]|\d+[.)])\s+/, "").trim();
     const list = sections.get(current);
-    if (item && list.length < (current === "pravidla pro nove tikety" ? 5 : perSection)) list.push(cutText(item, maxChars));   // pravidla pro nové tikety se berou celá
+    if (item && list.length < (current === "pravidla pro nove tikety" ? 6 : perSection)) list.push(cutText(item, maxChars));   // pravidla pro nové tikety se berou celá
   }
   const out = [...sections].filter(([, list]) => list.length).map(([key, list]) => `${REVIEW_LABEL[key]}: ${list.join(" | ")}`).join(" ");
   return out || cutText(plainLines.slice(1).join(" "), 600);

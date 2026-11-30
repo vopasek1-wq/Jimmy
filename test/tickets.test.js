@@ -69,9 +69,9 @@ test("reviewLessons: ze slovního vyhodnocení zůstanou jen poučení, nejvýš
   assert.equal(reviewLessons("Úvod\n**Něco jiného**\n- bod"), "Něco jiného - bod");
 });
 
-test("reviewLessons: nový tvar rozboru (Co nefunguje + Pravidla pro nové tikety) se bere, pravidla až do 5 bodů", () => {
-  const text = "**Co nefunguje**\n- A1\n- A2\n- A3\n- A4\n**Pravidla pro nové tikety**\n- P1\n- P2\n- P3\n- P4\n- P5\n- P6";
-  assert.equal(reviewLessons(text), "Co nefunguje: A1 | A2 | A3 Pravidla pro nové tikety: P1 | P2 | P3 | P4 | P5");
+test("reviewLessons: nový tvar rozboru (Co nefunguje + Pravidla pro nové tikety) se bere, pravidla až do 6 bodů", () => {
+  const text = "**Co nefunguje**\n- A1\n- A2\n- A3\n- A4\n**Pravidla pro nové tikety**\n- P1\n- P2\n- P3\n- P4\n- P5\n- P6\n- P7";
+  assert.equal(reviewLessons(text), "Co nefunguje: A1 | A2 | A3 Pravidla pro nové tikety: P1 | P2 | P3 | P4 | P5 | P6");
 });
 
 test("buildTicketPrompt: poučení ze slovního vyhodnocení jde do zadání, jen když existuje", () => {
