@@ -219,10 +219,55 @@ function mergeBlocks(base, expanded) {
   return base;
 }
 
+// --- výsledek z detailu zápasu --------------------------------------------------------------------
+
+/**
+ * Stránka zápasu nese data zápasu jako vložený JSON (window.__REACT_QUERY_STATE__ s uvozovkami \"…\"):
+ *   "resultScore":"0:1","resultScores":[{"type":"HT",…},{"type":"FT","value":"0:1"}],"slug":"<datum-týmy>",…,
+ *   "status":{"code":"100","name":"Ended"},"isLive":false,"isFinished":true,…,
+ *   "statistic":{"items":[{"type":"corner_kicks","team1Value":"9","team2Value":"2",…}]}
+ * „FT“ je skóre po základní hrací době (prodloužení je zvlášť jako „OT“), tedy to, podle čeho se sázky vyhodnocují.
+ * Vrací { status: "finished" | "cancelled" | "live" | "upcoming", homeScore, awayScore, corners: {home, away} | null },
+ * nebo null, pokud na stránce data tohoto zápasu nejsou (změna struktury webu).
+ */
+function parseMatchPage(html, url) {
+  const m = /\/m-([^/?#]+)-prediction/.exec(String(url));
+  if (!m) return null;
+  const text = String(html).replace(/\\"/g, '"');
+  const needle = `"slug":"${m[1]}"`;
+  for (let at = text.indexOf(needle); at !== -1; at = text.indexOf(needle, at + 1)) {
+    let after = text.slice(at, at + 12000);
+    const next = after.indexOf('"matchDate":"', 1); // začátek dalšího zápasu (H2H…) – jeho údaje už nepatří k tomuto
+    if (next > 0) after = after.slice(0, next);
+    const st = /"status":\{"code":"[^"]*","name":"([^"]*)"\}/.exec(after);
+    if (!st) continue; // jiný výskyt téhož slugu
+    const before = text.slice(Math.max(0, at - 800), at);
+    const total = [...before.matchAll(/"resultScore":"(\d+):(\d+)"/g)].pop();
+    const ft = [...before.matchAll(/"type":"FT","value":"(\d+):(\d+)"/g)].pop();
+    const score = ft || total;
+    const finished = /"isFinished":true/.test(after);
+    const live = /"isLive":true/.test(after);
+    const status = finished ? "finished" : /postponed|cancel/i.test(st[1]) ? "cancelled" : live ? "live" : "upcoming";
+    const cm = /"type":"corner_kicks"[^}]*?"team1Value":"(\d+)"[^}]*?"team2Value":"(\d+)"/.exec(after);
+    return {
+      status, statusName: st[1],
+      homeScore: finished && score ? Number(score[1]) : null, awayScore: finished && score ? Number(score[2]) : null,
+      corners: finished && cm ? { home: Number(cm[1]), away: Number(cm[2]) } : null,
+    };
+  }
+  return null;
+}
+
 class Scores24Scraper {
   constructor(http, browser) {
     this.http = http;
     this.browser = browser;
+  }
+
+  /** Stav a výsledek jednoho zápasu ze stránky zápasu (odkaz uložený u tipu); null, když stránka data nemá. */
+  async matchResult(url) {
+    const cookie = Object.entries(config.SCORES24_COOKIES).map(([k, v]) => `${k}=${v}`).join("; ");
+    return parseMatchPage(await this.http.getText(url, { headers: { Cookie: cookie } }), url);
   }
 
   async fetch(now, progress = () => {}) {
@@ -258,4 +303,4 @@ class Scores24Scraper {
   }
 }
 
-module.exports = { Scores24Scraper, parsePage, parseRow, classifyStatus, kickoffOf, rowToTip };
+module.exports = { Scores24Scraper, parsePage, parseRow, parseMatchPage, classifyStatus, kickoffOf, rowToTip };

@@ -324,6 +324,50 @@ test("updateResults: ID patřící jinému zápasu se nepoužije; důvody chybě
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+// stránka zápasu na Scores24 tak, jak ji servíruje web: data jsou vložený JSON s uvozovkami \\"…\\"
+const s24MatchPage = (slug, { status = "Ended", finished = true, ft = "3:1", corners = "9:2" } = {}) => {
+  const [c1, c2] = corners.split(":");
+  const json = `{"id":"x","matchDate":"2026-11-26T20:00:00.000000Z","teams":[{"name":"A"},{"name":"B"}],"resultScore":"${ft}","resultScores":[{"type":"HT","value":"1:0"},{"type":"FT","value":"${ft}"}],"slug":"${slug}","status":{"code":"100","name":"${status}"},"isLive":false,"isFinished":${finished},"statistic":{"type":null,"items":[{"type":"corner_kicks","name":null,"team1Value":"${c1}","team1Percent":null,"team2Value":"${c2}"}]}},{"matchDate":"2026-10-01T18:00:00Z","resultScore":"0:0","slug":"01-10-2026-other-other","status":{"code":"100","name":"Ended"},"isFinished":true}`;
+  return `<html><script>window.__REACT_QUERY_STATE__=JSON.parse("${json.replace(/"/g, '\\"')}");</script></html>`;
+};
+
+test("updateResults: zápas, který SofaScore nezná, se vyhodnotí ze stránky zápasu na Scores24 (skóre i rohy)", async () => {
+  const db = memDb();
+  const ko = new Date(Date.now() - 5 * 3600e3);
+  const url = (slug) => `https://scores24.live/en/soccer/m-${slug}-prediction`;
+  db.saveRun(okResult([
+    mk({ home: "OCPAM", away: "Marcquois", tipCode: "1", kickoff: ko, url: url("26-11-2026-ocpam-marcquois") }),
+    mk({ home: "OCPAM", away: "Marcquois", tipCode: "CHO7.5", kickoff: ko, url: url("26-11-2026-ocpam-marcquois") }),
+    mk({ home: "Brann", away: "Aarhus", tipCode: "2", kickoff: ko, url: url("26-11-2026-brann-aarhus") }),
+  ]));
+  const pages = [];
+  const http = {
+    getJson: async () => ({ events: [] }),
+    getText: async (u) => { pages.push(u); return u.includes("ocpam") ? s24MatchPage("26-11-2026-ocpam-marcquois") : s24MatchPage("26-11-2026-brann-aarhus", { status: "Not started", finished: false, ft: "0:0" }); },
+  };
+  const { done } = await updateResults(db, http);
+  const byLabel = Object.fromEntries(db.history().map((x) => [x.tipCode, x]));
+  assert.deepEqual([done, byLabel["1"].homeScore, byLabel["1"].awayScore, byLabel["1"].outcome, byLabel["1"].status], [2, 3, 1, "win", "finished"]);
+  assert.equal(byLabel["CHO7.5"].outcome, "win");          // 9 rohů domácích > 7,5
+  assert.equal(byLabel["2"].outcome, null);                // zápas ještě nezačal → zůstává čekat
+  assert.equal(pages.filter((u) => u.includes("ocpam")).length, 1);   // dva tipy téhož zápasu = jedna stránka
+});
+
+test("updateResults: nedostupná Scores24 neshodí vyhodnocení, důvod je v ladicím souboru", async () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const db = memDb();
+  const ko = new Date(Date.now() - 5 * 3600e3);
+  db.saveRun(okResult([mk({ home: "OCPAM", away: "Marcquois", tipCode: "1", kickoff: ko, url: "https://scores24.live/en/soccer/m-26-11-2026-ocpam-marcquois-prediction" })]));
+  const http = { getJson: async () => ({ events: [] }), getText: async () => { throw new SourceError("HTTP 503"); } };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "res-"));
+  const { done } = await updateResults(db, http, { debugDir: dir });
+  assert.equal(done, 0);
+  assert.match(fs.readFileSync(path.join(dir, "vysledky-diagnostika.txt"), "utf8"), /zápas na SofaScore nenalezen.*\| Scores24: HTTP 503/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test("updateResults: odložený zápas dostane stav „postponed“ a vrácenou sázku, příště se už nezjišťuje", async () => {
   const db = memDb();
   const ko = new Date(Date.now() - 5 * 3600e3);

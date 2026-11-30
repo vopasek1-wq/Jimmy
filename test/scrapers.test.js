@@ -254,6 +254,25 @@ test("SofaScore: když se zápas v soutěži nenajde, hledá se mezi všemi záp
   assert.equal(await failing.findAnywhere("A", "B", new Date(TS * 1000)), null);
   assert.deepEqual(failing.errors, []);
 });
+test("Scores24: parseMatchPage čte stav, skóre po základní hrací době a rohy ze stránky zápasu", () => {
+  const { parseMatchPage } = scores24;
+  const wrap = (obj) => `<script>JSON.parse("${obj.replace(/"/g, '\\"')}")</script>`;
+  const ev = (slug, status, finished, ft, extra = "") => `{"matchDate":"2026-11-26T20:00:00Z","teams":[{"name":"A"}],"resultScore":"${ft}","resultScores":[{"type":"HT","value":"0:0"},{"type":"FT","value":"${ft}"}],"slug":"${slug}","status":{"code":"1","name":"${status}"},"isLive":false,"isFinished":${finished}${extra}}`;
+  const url = (slug) => `https://scores24.live/en/soccer/m-${slug}-prediction`;
+  const corners = ',"statistic":{"items":[{"type":"corner_kicks","team1Value":"9","team2Value":"2"}]}';
+  const html = wrap(ev("a-b", "Ended", true, "0:1", corners) + "," + ev("c-d", "Not started", false, "0:0") + "," + ev("e-f", "Postponed", false, "0:0"));
+  assert.deepEqual(parseMatchPage(html, url("a-b")), { status: "finished", statusName: "Ended", homeScore: 0, awayScore: 1, corners: { home: 9, away: 2 } });
+  assert.equal(parseMatchPage(html, url("c-d")).status, "upcoming");
+  assert.equal(parseMatchPage(html, url("c-d")).homeScore, null);
+  assert.equal(parseMatchPage(html, url("e-f")).status, "cancelled");
+  assert.equal(parseMatchPage(html, url("x-y")), null);
+  assert.equal(parseMatchPage("<html></html>", url("a-b")), null);
+  assert.equal(parseMatchPage(html, "https://example.com/neco"), null);
+  // prodloužení: rozhoduje „FT“ (po základní hrací době), ne celkové skóre
+  const aet = wrap('{"matchDate":"x","resultScore":"4:3","resultScores":[{"type":"OT","value":"4:3"},{"type":"HT","value":"2:1"},{"type":"FT","value":"2:2"}],"slug":"g-h","status":{"code":"110","name":"AET"},"isLive":false,"isFinished":true}');
+  const r = parseMatchPage(aet, url("g-h"));
+  assert.deepEqual([r.homeScore, r.awayScore, r.corners], [2, 2, null]);
+});
 test("SofaScore: počty rohů ze statistik zápasu (celý zápas), bez statistik null, dotaz jen jednou", async () => {
   const calls = [];
   const http = { async getJson(url) {

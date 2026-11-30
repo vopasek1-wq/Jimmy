@@ -346,6 +346,15 @@ async function updateResults(db, http, { progress = () => {}, maxAgeDays = 14, n
   let skipped = 0;
   const report = []; // proč tip zůstal bez výsledku (do ladicího souboru)
   const why = (t, reason) => report.push(`${t.home} – ${t.away} [${t.leagueKey}] ${iso(t.kickoff)} | ${t.tipLabel} | ${reason}`);
+  const scores24 = new Scores24Scraper(http, null);
+  const s24Cache = new Map(); // odkaz zápasu → výsledek (víc tipů téhož zápasu = jeden dotaz)
+  const scores24Result = async (url) => {
+    if (!s24Cache.has(url)) {
+      try { s24Cache.set(url, await scores24.matchResult(url)); }
+      catch (err) { if (!(err instanceof SourceError)) throw err; s24Cache.set(url, { error: err.message }); }
+    }
+    return s24Cache.get(url);
+  };
   for (const t of pending) {
     const league = config.leagueByKey(t.leagueKey);
     const needsOutcome = t.outcome === null;
@@ -354,29 +363,44 @@ async function updateResults(db, http, { progress = () => {}, maxAgeDays = 14, n
     if (ev && sameMatch(t.home, t.away, ev.home, ev.away) < 0.6) ev = null; // uložené ID by patřilo jinému zápasu
     if (!ev && league && league.sofascoreId) ev = await client.find(league.sofascoreId, t.home, t.away, t.kickoff);
     if (!ev) ev = await client.findAnywhere(t.home, t.away, t.kickoff);
+    // Konečný stav zápasu: 1) SofaScore, 2) záloha – stránka zápasu na Scores24 (odkaz je uložený u tipu).
+    let fin = null; // { via, homeScore, awayScore, corners: async () => {home, away} | null }
+    let cancelled = false;
+    const reasons = [];
     if (!ev) {
-      if (needsOutcome) {
-        skipped += 1;
-        why(t, league && league.sofascoreId ? `zápas na SofaScore nenalezen – ${client.describeMiss(league.sofascoreId, t.home, t.away, t.kickoff)}` : "soutěž nemá ID na SofaScore");
-      }
-      continue;
+      reasons.push(league && league.sofascoreId ? `zápas na SofaScore nenalezen – ${client.describeMiss(league.sofascoreId, t.home, t.away, t.kickoff)}` : "soutěž nemá ID na SofaScore");
+    } else if (ev.cancelled) {
+      cancelled = true;
+    } else if (ev.status !== FINISHED || ev.homeScore === null || ev.awayScore === null) {
+      reasons.push(`SofaScore: stav ${ev.status || "neznámý"}, skóre ${ev.homeScore ?? "–"}:${ev.awayScore ?? "–"}`);
+    } else {
+      fin = { via: "SofaScore", homeScore: ev.homeScore, awayScore: ev.awayScore, corners: () => client.corners(ev.id) };
     }
-    if (ev.cancelled) { // odložený nebo zrušený zápas: sázka se vrací (tiket ho vyjme z kurzu), v tabulce stojí „Odloženo“
+    if (!fin && !cancelled && t.url && /^https?:\/\/[^/]*scores24\./.test(t.url)) {
+      const r = await scores24Result(t.url);
+      if (r && r.error) reasons.push(`Scores24: ${r.error}`);
+      else if (!r) reasons.push("Scores24: stránka zápasu nemá data");
+      else if (r.status === "cancelled") cancelled = true;
+      else if (r.status === "finished" && r.homeScore !== null && r.awayScore !== null) {
+        fin = { via: "Scores24", homeScore: r.homeScore, awayScore: r.awayScore, corners: async () => r.corners };
+      } else reasons.push(`Scores24: ${r.statusName || r.status}`);
+    }
+    if (cancelled) { // odložený nebo zrušený zápas: sázka se vrací (tiket ho vyjme z kurzu), v tabulce stojí „Odloženo“
       if (t.status !== "postponed") db.setPostponed(t.id);
       if (needsOutcome) { db.setOutcome(t.id, "void", "auto"); done += 1; }
       continue;
     }
-    if (ev.status !== FINISHED || ev.homeScore === null || ev.awayScore === null) {
-      if (needsOutcome) { skipped += 1; why(t, `SofaScore: ${ev.cancelled ? "zrušen nebo odložen" : `stav ${ev.status || "neznámý"}`}, skóre ${ev.homeScore ?? "–"}:${ev.awayScore ?? "–"}`); }
+    if (!fin) {
+      if (needsOutcome) { skipped += 1; why(t, reasons.join(" | ")); }
       continue;
     }
-    if (t.homeScore !== ev.homeScore || t.awayScore !== ev.awayScore || t.status !== FINISHED) db.setScore(t.id, ev.homeScore, ev.awayScore); // konečné skóre přepíše i zastaralé průběžné
+    if (t.homeScore !== fin.homeScore || t.awayScore !== fin.awayScore || t.status !== FINISHED) db.setScore(t.id, fin.homeScore, fin.awayScore); // konečné skóre přepíše i zastaralé průběžné
     if (!needsOutcome) continue;
-    const stats = /^C[HA]?[OU]\d/.test(t.tipCode) ? { corners: await client.corners(ev.id) } : null; // rohy se berou ze statistik zápasu
-    const outcome = evaluate(t.tipCode, ev.homeScore, ev.awayScore, stats);
+    const stats = /^C[HA]?[OU]\d/.test(t.tipCode) ? { corners: await fin.corners() } : null; // rohy se berou ze statistik zápasu
+    const outcome = evaluate(t.tipCode, fin.homeScore, fin.awayScore, stats);
     if (outcome === null) {
       skipped += 1;
-      why(t, stats && !stats.corners ? `SofaScore nemá počty rohů tohoto zápasu (skóre ${ev.homeScore}:${ev.awayScore})` : `trh ${t.tipCode} nelze vyhodnotit automaticky (skóre ${ev.homeScore}:${ev.awayScore})`);
+      why(t, stats && !stats.corners ? `${fin.via} nemá počty rohů tohoto zápasu (skóre ${fin.homeScore}:${fin.awayScore})` : `trh ${t.tipCode} nelze vyhodnotit automaticky (skóre ${fin.homeScore}:${fin.awayScore})`);
       continue;
     }
     db.setOutcome(t.id, outcome, "auto");
