@@ -107,18 +107,21 @@ function tkStatsHtml(list) {
   const settled = win + loss + voided;
   const profit = list.filter((t) => t.profit !== null).reduce((s, t) => s + t.profit, 0);
   const rate = decided ? (100 * win) / decided : null;
-  const tone = rate === null ? "" : rate >= 60 ? "good" : rate >= 45 ? "warn" : "bad";
   const roi = decided ? (100 * list.filter((t) => t.status === "win" || t.status === "loss").reduce((s, t) => s + t.profit, 0)) / decided : null;
   const roiText = roi === null ? "ROI –" : `ROI ${roi > 0 ? "+" : roi < 0 ? "−" : ""}${nf1.format(Math.abs(roi))} %`;
   const span = (txt) => `<span>${esc(txt)}</span>`;
-  const expected = mean(list.filter((t) => t.status === "win" || t.status === "loss").map((t) => t.jointProbability));
+  // Odhad zdrojů (součin pravděpodobností) bývá hodně nadsazený, proto se tu neukazuje. Smysl má hranice zisku: úspěšnost, při které
+  // by sázení vycházelo na nulu při kurzech těchto tiketů (průměr 100 / kurz).
+  const decidedList = list.filter((t) => (t.status === "win" || t.status === "loss") && t.totalOdds > 1);
+  const breakEven = decidedList.length ? mean(decidedList.map((t) => 100 / t.totalOdds)) : null;
+  const tone = rate === null ? "" : breakEven === null ? "warn" : rate >= breakEven + 5 ? "good" : rate >= breakEven ? "warn" : "bad";
   return [
     stat(String(list.length), "tiketů", "stat--accent", { bar: list.length ? [{ w: (100 * settled) / list.length, cls: "is-muted" }] : null, note: span(`${pending} čeká na výsledek`) }),
     stat(String(win), "vyhráno", "", {
       bar: settled ? [{ w: (100 * win) / settled, cls: "is-win" }, { w: (100 * loss) / settled, cls: "is-loss" }, { w: (100 * voided) / settled, cls: "is-void" }] : null,
       note: `<span class="g">${win} V</span><span class="r">${loss} P</span><span class="y">${voided} vr.</span>`,
     }),
-    stat(rate === null ? "–" : `${Math.round(rate)} %`, "úspěšnost tiketů", tone ? `stat--${tone}` : "", { bar: rate === null ? null : [{ w: rate, cls: `is-${tone}` }], note: expected === null ? "" : span(`odhad ${Math.round(expected)} %`) }),
+    stat(rate === null ? "–" : `${Math.round(rate)} %`, "úspěšnost tiketů", tone ? `stat--${tone}` : "", { bar: rate === null ? null : [{ w: rate, cls: `is-${tone}` }], note: breakEven === null ? "" : `<span title="Úspěšnost, při které by sázení při kurzech těchto tiketů vycházelo na nulu">k nule stačí ${Math.round(breakEven)} %</span>` }),
     stat(list.length ? nf2.format(mean(list.map((t) => t.totalOdds))) : "–", "průměrný kurz tiketu"),
     stat(decided || voided ? fmtProfit(profit) : "–", "zisk (vklad 1 na tiket)", profit > 0 ? "stat--pos" : profit < 0 ? "stat--neg" : "", {
       note: `<span class="stat__chip stat__chip--${profit > 0 ? "pos" : profit < 0 ? "neg" : "muted"}">${esc(roiText)}</span>`,
