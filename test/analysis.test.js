@@ -59,7 +59,7 @@ test("buildTicketsPrompt: tikety i pokyny pro slovní rozbor", () => {
   assert.match(withStats, /STATISTIKY[^\n]*"tipy_podle_typu":\[\{"nazev":"Góly celkem","n":12,"odhad_pct":70,"skutecnost_pct":50\}\]/);
   assert.ok(withStats.includes("tikety_podle_poctu_zapasu") && !withStats.includes("Handicap") && !withStats.includes("tipy_podle_souteze"));
   assert.ok(withStats.includes('"vsechny_tipy":{"n":40,"odhad_pct":80,"skutecnost_pct":52}') && !withStats.includes("tikety_podle_jistoty"));
-  assert.ok(withStats.includes("PRIORITY, ne zákazy") && withStats.includes("vůči všem tipům dohromady"));
+  assert.ok(withStats.includes("aspoň 30 tiketů") && withStats.includes("PRIORITY, ne zákazy") && withStats.includes("vůči všem tipům dohromady"));
 });
 
 test("askGemini: úspěch, záložní model a chyby", async () => {
