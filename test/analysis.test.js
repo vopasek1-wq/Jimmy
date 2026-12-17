@@ -197,8 +197,22 @@ test("generate: denní limit, krátká pauza doporučená Googlem a minutový li
 test("generate: přetížení (503) → po dvou pokusech další model; všechny přetížené → česká zpráva; chyby klíče", async () => {
   let calls = 0;
   const busy = async () => { calls += 1; return reply(503, { code: 503, status: "UNAVAILABLE", message: "This model is currently experiencing high demand." }); };
-  await assert.rejects(() => generate({ fetchFn: busy, apiKey: "k", prompt: "q", sleep: async () => {} }), (e) => /Gemini je teď přetížené/.test(e.message) && /UNAVAILABLE/.test(e.message));
-  assert.equal(calls, 8);          // 4 modely × 2 pokusy
+  const retries = [];
+  const sleeps = [];
+  await assert.rejects(() => generate({ fetchFn: busy, apiKey: "k", prompt: "q", sleep: async (ms) => { sleeps.push(ms); }, onRetry: (r) => retries.push(r) }),
+    (e) => /Gemini je teď přetížené/.test(e.message) && /3× i znovu/.test(e.message) && /HTTP 503/.test(e.message) && !/high demand/.test(e.message));   // česky, bez anglického textu od Googlu
+  assert.equal(calls, 32);         // 4 modely × 2 pokusy × (1 kolo + 3 opakování)
+  assert.deepEqual(retries, [1, 2, 3].map((round) => ({ round, rounds: 3, waitSec: 45 })));
+  assert.equal(sleeps.filter((ms) => ms === 45000).length, 3);
+  // přetížení, které po pauze přejde: druhé kolo uspěje
+  let n = 0;
+  const recovers = async () => (++n <= 8 ? reply(503, { message: "x" }) : okText("Až po pauze"));
+  assert.equal((await generate({ fetchFn: recovers, apiKey: "k", prompt: "q", sleep: async () => {} })).text, "Až po pauze");
+  // jiná chyba než přetížení (limit) se po pauze nezkouší znovu
+  let q = 0;
+  const limited = async () => { q += 1; return reply(429, quotaError("Quota exceeded", { quotaId: "PerDay" })); };
+  await assert.rejects(() => generate({ fetchFn: limited, apiKey: "k", prompt: "q", sleep: async () => {} }), /limit/i);
+  assert.equal(q, 4);              // jen jedno kolo (4 modely)
   const gone = async () => reply(404, { message: "models/x is not found" });
   await assert.rejects(() => generate({ fetchFn: gone, apiKey: "k", prompt: "q" }), /not found/);
   const forbidden = async () => reply(403, { message: "API has not been used" });

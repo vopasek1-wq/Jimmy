@@ -147,6 +147,8 @@ const MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-la
 const SERVER_ERRORS = new Set([500, 502, 503, 504]);
 const MAX_TOKENS_CAP = 32768; // strop limitu odpovědi, když ji model useklo (do limitu se počítá i „přemýšlení“ modelu)
 const ATTEMPTS = 2;        // pokusů na model při chybě serveru (přetížení)
+const RETRY_ROUNDS = 3;   // když jsou přetížené všechny modely: tolikrát se celé kolo po pauze zopakuje
+const RETRY_WAIT_S = 45;
 const MAX_QUOTA_WAIT = 20; // s: na minutový limit se počká jen krátce, jinak se zkusí další model
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -178,12 +180,13 @@ function failureMessage(failures) {
       : main.daily ? `Vyčerpaný denní limit Gemini API (model ${main.model}); u bezplatného klíče se obnoví po půlnoci pacifického času, u nás ráno.`
         : `Překročený limit Gemini API (model ${main.model}). Zkus to za minutu, u bezplatného klíče platí minutové i denní limity.`;
   } else if (server.length) {
-    head = "Gemini je teď přetížené (zkoušel jsem i záložní modely). Zkus to za pár minut.";
+    head = `Gemini je teď přetížené (zkoušel jsem všechny modely a ${RETRY_ROUNDS}× i znovu po pauze). Zkus to za pár minut, přetížení bývá krátké.`;
   } else if (failures.length && failures.every((f) => f.timeout)) {
     head = "Gemini teď odpovídá příliš pomalu (žádný z modelů neodpověděl včas). Zkus to za chvíli znovu.";
   } else {
     head = main ? main.text || "Model Gemini není dostupný." : "Model Gemini není dostupný.";
   }
+  if (!quota.length && server.length) return `${head} [Google: HTTP ${server[0].status}]`;   // anglický text od Googlu u přetížení nic nepřidá
   const detail = main && main.text && head !== main.text ? ` [Google: HTTP ${main.status}${main.code ? ` ${main.code}` : ""}: ${main.text.slice(0, 220)}]` : "";
   return `${head}${detail}`;
 }
@@ -195,13 +198,14 @@ function failureMessage(failures) {
  * Při chybě zkouší další modely; když selžou všechny, vyhodí chybu se skutečným důvodem (limit, přetížení …).
  * Vrací { text, model }.
  */
-async function generate({ fetchFn, apiKey, prompt, system = SYSTEM, json = false, temperature = 0.4, maxTokens, thinkingBudget, timeoutMs = 240000, requestTimeoutMs = 75000, sleep = wait }) {
+async function generate({ fetchFn, apiKey, prompt, system = SYSTEM, json = false, temperature = 0.4, maxTokens, thinkingBudget, timeoutMs = 600000, requestTimeoutMs = 75000, sleep = wait, onRetry = null }) {
   const ctl = new AbortController();                      // celkový čas na všechny modely a pokusy
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
-    const failures = [];
     let tokens = maxTokens || (json ? 8000 : 4000);
     const noThinking = new Set(); // modely, které omezení „přemýšlení“ odmítly
+    for (let round = 0; ; round += 1) {
+    const failures = [];
     for (const model of MODELS) {
       for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
         // Každý dotaz má vlastní časový limit: model, který se „zasekl“, se opustí a zkusí se další (nečeká se na něj celý limit).
@@ -269,7 +273,12 @@ async function generate({ fetchFn, apiKey, prompt, system = SYSTEM, json = false
         return { text, model };
       }
     }
-    throw new Error(failureMessage(failures));
+    // přetížené všechny modely: po pauze se celé kolo zopakuje (přetížení bývá krátké); jiná chyba (limit, klíč…) se nezkouší znovu
+    const overloaded = failures.length > 0 && failures.every((f) => SERVER_ERRORS.has(f.status));
+    if (!overloaded || round >= RETRY_ROUNDS) throw new Error(failureMessage(failures));
+    if (onRetry) onRetry({ round: round + 1, rounds: RETRY_ROUNDS, waitSec: RETRY_WAIT_S });
+    await sleep(RETRY_WAIT_S * 1000);
+    }
   } catch (err) {
     if (err.name === "AbortError") throw new Error("AI neodpověděla včas.");
     throw err;

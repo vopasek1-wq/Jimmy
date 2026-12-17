@@ -159,7 +159,7 @@ důvod (vyčerpaný denní/minutový limit, model bez limitu na bezplatném klí
 ## Slovní vyhodnocení (Gemini)
 
 Tlačítko **Vyhodnotit pomocí AI** (panel **Slovní vyhodnocení** v záložce Vyhodnocení) pošle **vyhodnocené tikety** (nejvýš 25 nejnovějších: zápasy, tipy, kurzy, výsledky, skóre a původní zdůvodnění) do **Google Gemini API** **tvým vlastním
-klíčem** a zobrazí **slovní vyhodnocení**: co nefunguje (skupiny tipů a tiketů, které vycházejí hůř, než se čekalo) a pravidla pro nové tikety. Bez vyhodnocených tiketů se analýza nespustí. Klíč si vytvoříš zdarma v Google AI Studio
+klíčem** a zobrazí **slovní vyhodnocení**: co nefunguje (skupiny tipů a tiketů, které vycházejí hůř, než se čekalo) a pravidla pro nové tikety. Bez vyhodnocených tiketů se analýza nespustí. Když je Gemini přetížené (HTTP 503), aplikace zkusí všechny modely a pak celé kolo ještě 3× po 45 s (při tvorbě tiketů to ukazuje v průběhu); teprve potom vypíše česky, že je přetížené. Klíč si vytvoříš zdarma v Google AI Studio
 (aistudio.google.com → *Get API key*), v aplikaci ho zadáš v levém panelu pod tlačítkem **Aktualizace** (tlačítko „Gemini API klíč“). Jeden klíč platí pro Tikety i AI analýzu; když chybí, kliknutí na „Vytvořit tikety“ nebo „Vyhodnotit pomocí AI“ okno pro zadání otevře. Ukládá se šifrovaně (Windows DPAPI) a nikam
 jinam se neposílá. Zda je volání zpoplatněné, závisí na tarifu tvého Google účtu (Gemini API má bezplatný limit, jeho výši určuje Google);
 bez klíče AI část nefunguje, statistiky ano.
