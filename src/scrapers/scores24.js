@@ -227,7 +227,7 @@ function mergeBlocks(base, expanded) {
  *   "status":{"code":"100","name":"Ended"},"isLive":false,"isFinished":true,…,
  *   "statistic":{"items":[{"type":"corner_kicks","team1Value":"9","team2Value":"2",…},{"type":"yellow_cards",…}]}
  * „FT“ je skóre po základní hrací době (prodloužení je zvlášť jako „OT“), tedy to, podle čeho se sázky vyhodnocují.
- * Vrací { status: "finished" | "cancelled" | "live" | "upcoming", homeScore, awayScore, stats: { corners, yellowCards } (každé {home, away} nebo null) },
+ * Vrací { status: "finished" | "cancelled" | "live" | "upcoming", homeScore, awayScore, stats: { corners, yellowCards } (každé {home, away} nebo null), firstHalf: {home, away} | null },
  * nebo null, pokud na stránce data tohoto zápasu nejsou (změna struktury webu).
  */
 function parseMatchPage(html, url) {
@@ -246,6 +246,7 @@ function parseMatchPage(html, url) {
     const ft = [...before.matchAll(/"type":"FT","value":"(\d+):(\d+)"/g)].pop();
     const score = ft || total;
     const finished = /"isFinished":true/.test(after);
+    const ht = [...before.matchAll(/"type":"HT","value":"(\d+):(\d+)"/g)].pop();
     const live = /"isLive":true/.test(after);
     const status = finished ? "finished" : /postponed|cancel/i.test(st[1]) ? "cancelled" : live ? "live" : "upcoming";
     const stat = (type) => {
@@ -256,6 +257,7 @@ function parseMatchPage(html, url) {
       status, statusName: st[1],
       homeScore: finished && score ? Number(score[1]) : null, awayScore: finished && score ? Number(score[2]) : null,
       stats: { corners: stat("corner_kicks"), yellowCards: stat("yellow_cards") },
+      firstHalf: finished && ht ? { home: Number(ht[1]), away: Number(ht[2]) } : null,
     };
   }
   return null;

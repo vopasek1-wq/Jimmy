@@ -60,6 +60,7 @@ function parseEvents(data) {
         cancelled: ["postponed", "canceled", "cancelled"].includes(stype),
         home: e.homeTeam.name, away: e.awayTeam.name,
         homeScore: pick(hs) ?? null, awayScore: pick(as) ?? null,
+        firstHalf: Number.isFinite(hs.period1) && Number.isFinite(as.period1) ? { home: hs.period1, away: as.period1 } : null,   // skóre po 1. poločase (pro poločasové trhy)
         minuteText: (e.status && e.status.description) || "",
       };
       if (!Number.isFinite(ev.id) || Number.isNaN(ev.start.getTime())) continue;

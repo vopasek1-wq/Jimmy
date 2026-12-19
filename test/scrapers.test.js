@@ -261,7 +261,7 @@ test("Scores24: parseMatchPage čte stav, skóre po základní hrací době a ro
   const url = (slug) => `https://scores24.live/en/soccer/m-${slug}-prediction`;
   const corners = ',"statistic":{"items":[{"type":"corner_kicks","team1Value":"9","team2Value":"2"},{"type":"yellow_cards","team1Value":"1","team2Value":"4"}]}';
   const html = wrap(ev("a-b", "Ended", true, "0:1", corners) + "," + ev("c-d", "Not started", false, "0:0") + "," + ev("e-f", "Postponed", false, "0:0"));
-  assert.deepEqual(parseMatchPage(html, url("a-b")), { status: "finished", statusName: "Ended", homeScore: 0, awayScore: 1, stats: { corners: { home: 9, away: 2 }, yellowCards: { home: 1, away: 4 } } });
+  assert.deepEqual(parseMatchPage(html, url("a-b")), { status: "finished", statusName: "Ended", homeScore: 0, awayScore: 1, stats: { corners: { home: 9, away: 2 }, yellowCards: { home: 1, away: 4 } }, firstHalf: { home: 0, away: 0 } });
   assert.equal(parseMatchPage(html, url("c-d")).status, "upcoming");
   assert.equal(parseMatchPage(html, url("c-d")).homeScore, null);
   assert.equal(parseMatchPage(html, url("e-f")).status, "cancelled");
@@ -318,6 +318,12 @@ test("SofaScore: zápas se najde i při jinak zapsaném názvu jednoho týmu (č
   } finally {
     names.resetLearned();
   }
+});
+test("SofaScore: skóre po 1. poločase z period1 (bez něj null)", () => {
+  const e = { id: 1, slug: "a-b", customId: "x", startTimestamp: 1800000000, status: { type: "finished" }, homeTeam: { name: "A" }, awayTeam: { name: "B" },
+    homeScore: { current: 2, normaltime: 2, period1: 1, period2: 1 }, awayScore: { current: 1, normaltime: 1, period1: 0, period2: 1 } };
+  assert.deepEqual(sofascore.parseEvents({ events: [e] })[0].firstHalf, { home: 1, away: 0 });
+  assert.equal(sofascore.parseEvents({ events: [{ ...e, homeScore: { current: 2 }, awayScore: { current: 1 } }] })[0].firstHalf, null);
 });
 test("SofaScore: describeMiss ukáže nejbližší zápas a chybu seznamu dne (pro diagnostiku nenalezených zápasů)", async () => {
   const http = { async getJson(url) { return /sport\/football/.test(url) ? { events: [] } : { events: [sofaEvent(21, "Brondby IF", "Dinamo Tbilisi", TS + 1800)] }; } };

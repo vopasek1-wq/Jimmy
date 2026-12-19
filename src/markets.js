@@ -7,6 +7,7 @@
 //   BTTS  NOBTTS       oba týmy skórují – ano / ne
 //   HO1.5  AU0.5       góly jednoho týmu (H = domácí, A = hosté; O = over, U = under)
 //   AH1:+1.5  AH2:0    handicap týmu 1/2 (linie 0 = sázka bez remízy)
+//   P1O0.5  P2U1.5     góly celkem v 1. / 2. poločase (over / under); potřebují skóre po prvním poločase
 //   CO9.5  CHU4.5      rohy – celkem / domácí (H) / hosté (A); YO4.5 YAU1.5 totéž pro žluté karty; vyhodnocují se z počtů v podrobnostech zápasu
 //   OTHER:<text>       trh, který neumíme interpretovat (zobrazí se původní text)
 "use strict";
@@ -127,6 +128,21 @@ function statMarket(text, home, away) {
   return null;
 }
 
+const HALF_RE = /\b(first|1st|second|2nd)\s+half\b/i;
+
+/** Góly celkem v jednom poločase: „First Half: Total Goals - Over 0.5“, „1st Half Total goals Over (0,5)“, „Total goals 2nd half Under (1.5)“. */
+function halfGoalsMarket(text) {
+  const h = HALF_RE.exec(text);
+  if (!h) return null;
+  const rest = text.replace(HALF_RE, " ").replace(/[:\-–()]/g, " ").replace(/\s+/g, " ").trim();
+  const m = /^total goals (over|under) ([\d.,]+)$/i.exec(rest);
+  const line = m ? lineOf(m[2]) : null;
+  if (!m || line === null) return null;
+  const half = /^(first|1st)$/i.test(h[1]) ? 1 : 2;
+  const over = m[1].toLowerCase() === "over";
+  return { code: `P${half}${over ? "O" : "U"}${line}`, labelCs: `${half}. poločas: ${over ? "více" : "méně"} než ${goalsCs(line)}` };
+}
+
 /**
  * Přeloží anglický popis tipu ze Scores24 na {code, labelCs}.
  * Příklady vstupů: „Arsenal to Win“, „Both Teams to Score – (Yes)“, „Total goals Over (2,5)“,
@@ -137,7 +153,7 @@ function normalizePick(label, home, away) {
   const text = String(label).replace(/\s+/g, " ").trim();
   const other = { code: `OTHER:${text}`, labelCs: countMarket(text, home, away) || translateOther(text) };
   if (!text) return other;
-  const stat = statMarket(text, home, away);
+  const stat = statMarket(text, home, away) || halfGoalsMarket(text);
   if (stat) return stat;
   let m;
 
@@ -235,6 +251,7 @@ function goalsProbability(code, goals) {
 }
 
 const TOTAL_CODE = /^([HA]?)([OU])(\d+(?:\.\d+)?)$/;
+const HALF_CODE = /^P([12])([OU])(\d+(?:\.\d+)?)$/;
 const STAT_CODE = /^([CY])([HA]?)([OU])(\d+(?:\.\d+)?)$/;
 const STAT_FIELD = { C: "corners", Y: "yellowCards" };
 const AH_CODE = /^AH([12]):([+-]?\d+(?:\.\d+)?)$/;
@@ -252,6 +269,14 @@ function vsLine(diff, over, line) {
 function evaluate(code, homeGoals, awayGoals, stats = null) {
   const hg = homeGoals;
   const ag = awayGoals;
+  const half = HALF_CODE.exec(code);
+  if (half) { // góly v poločase: potřebují skóre po prvním poločase ({ firstHalf: { home, away } }); druhý poločas = zápas − první
+    const f = stats && stats.firstHalf;
+    if (!f || !Number.isFinite(f.home) || !Number.isFinite(f.away)) return null;
+    const goals = half[1] === "1" ? f.home + f.away : hg + ag - f.home - f.away;
+    if (goals < 0) return null;
+    return vsLine(goals - Number(half[3]), half[2] === "O", Number(half[3]));
+  }
   const stat = STAT_CODE.exec(code);
   if (stat) { // rohy a karty: potřebují počty z podrobností zápasu ({ corners: { home, away }, yellowCards: {…} }); bez nich zůstává tip ručně
     const [, kind, who, direction, lineText] = stat;

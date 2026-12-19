@@ -209,6 +209,20 @@ test("názvy týmů: naučený alias se projeví v porovnávání, ne v klíči 
     resetLearned();
   }
 });
+test("poločas: góly v 1. a 2. poločase – rozpoznání zápisů ze Scores24 a vyhodnocení ze skóre po poločase", () => {
+  const n = (l) => normalizePick(l, "Arsenal", "Manchester United");
+  assert.deepEqual(n("First Half: Total Goals - Over 0.5"), { code: "P1O0.5", labelCs: "1. poločas: více než 0,5 gólu" });
+  assert.equal(n("1st Half Total goals Over (0,5)").code, "P1O0.5");
+  assert.deepEqual(n("Total goals 2nd half Under (1.5)"), { code: "P2U1.5", labelCs: "2. poločas: méně než 1,5 gólu" });
+  assert.ok(n("1st Half Draw").code.startsWith("OTHER:"));                   // ostatní poločasové trhy zatím ručně
+  const fh = (home, away) => ({ firstHalf: { home, away } });
+  assert.equal(evaluate("P1O0.5", 2, 1, fh(1, 0)), "win");
+  assert.equal(evaluate("P1O0.5", 1, 0, fh(0, 0)), "loss");                 // gól padl až ve 2. poločase
+  assert.equal(evaluate("P2U1.5", 3, 1, fh(1, 1)), "loss");                 // ve 2. poločase 2 góly
+  assert.equal(evaluate("P2O0.5", 3, 1, fh(1, 1)), "win");
+  assert.equal(evaluate("P1O1", 1, 1, fh(0, 1)), "void");
+  assert.equal(evaluate("P1O0.5", 1, 0), null);                              // bez skóre po poločase zůstává ručně
+});
 test("filtr: jen sledované ligy", () => {
   assert.equal(passesFilters(mk({ leagueKey: "MLS" })), false);
   assert.equal(passesFilters(mk({ leagueKey: "NEEXISTUJE" })), false);

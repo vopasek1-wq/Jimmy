@@ -15,6 +15,7 @@ function marketGroup(code) {
   if (/^AH/.test(code)) return "Handicap";
   if (/^C[HA]?[OU]\d/.test(code)) return "Rohy";
   if (/^Y[HA]?[OU]\d/.test(code)) return "Žluté karty";
+  if (/^P[12][OU]\d/.test(code)) return "Góly v poločase";
   return "Ostatní trhy";
 }
 
