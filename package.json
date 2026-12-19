@@ -31,7 +31,6 @@
       "preload.js",
       "src/**/*",
       "renderer/**/*",
-      "build/icon.png",
       "package.json"
     ],
     "extraResources": [

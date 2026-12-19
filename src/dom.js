@@ -1,12 +1,14 @@
 // Pomocné funkce nad cheerio – obdoba BeautifulSoup `stripped_strings` a `get_text`.
 "use strict";
 
-const cheerio = require("cheerio");
 
 const SKIP = new Set(["script", "style", "noscript", "template"]);
 const collapse = (s) => s.replace(/\s+/g, " ").trim();
 
+// cheerio se načítá až při prvním použití (trvá ~0,2 s): okno aplikace se tak otevře dřív, parsování se stejně dělá až při stahování tipů
+let cheerio = null;
 function load(html) {
+  if (!cheerio) cheerio = require("cheerio");
   return cheerio.load(html);
 }
 
