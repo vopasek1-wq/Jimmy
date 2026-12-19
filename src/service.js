@@ -14,6 +14,7 @@ const { analyze, buildTicketsPrompt } = require("./analysis");
 const { candidatesFrom, settleTicket, ticketStats, ticketGroups, dueKickoffs } = require("./tickets");
 const { GoalsCache } = require("./goalscache");
 const { tidy } = require("./housekeeping");
+const { backupIfDue } = require("./backup");
 const { buildDiagnostics } = require("./diagnostics");
 const { resultOk } = require("./models");
 const { fmtStamp, localDate, todayLocal } = require("./timeutil");
@@ -56,6 +57,11 @@ class TipService {
       updatedLabel: updatedAt ? fmtStamp(updatedAt) : null,
       today: todayLocal(),
     };
+  }
+
+  /** Týdenní záloha databáze do složky `zalohy` (volá se krátce po startu; chyba zálohy aplikaci nikdy neshodí). */
+  backup(now = new Date()) {
+    try { return backupIfDue({ db: this.db, dir: path.join(this.dataDir, "zalohy"), now }); } catch (err) { console.error(err); return null; }
   }
 
   /** Hned po startu: poslední uložená data, než doběhne nové stahování. */

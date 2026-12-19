@@ -287,6 +287,7 @@ if (!app.requestSingleInstanceLock()) {
     service = new TipService({ dbFile: path.join(app.getPath("userData"), "tipy.sqlite3"), http, browser });
 
     createWindow();
+    setTimeout(() => service.backup(), 20000).unref();   // týdenní záloha databáze, až když se aplikace usadí
     setTimeout(checkUpdate, 6000).unref();
     setInterval(checkUpdate, 6 * 3600e3).unref();
     setInterval(notifyKickoffs, 60e3).unref();

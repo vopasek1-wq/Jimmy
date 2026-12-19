@@ -268,3 +268,7 @@ test/                   node:test + ukázkové stránky ve struktuře živých w
   o co si můžete dovolit přijít. Pomoc: Národní linka pro odvykání 800 350 000 (všední dny 10–18).
 * Electron verze byla vyvíjena a testována na Linuxu (Xvfb) proti živým webům Scores24 a SofaScore; `.exe` se
   sestavuje až v GitHub Actions a přímo ve Windows tu vyzkoušeno nebylo.
+
+## Záloha dat
+
+Celá historie (tipy, výsledky, tikety, naučené názvy týmů) je v jednom souboru `%APPDATA%\FotbalTipy\tipy.sqlite3`. Aplikace z něj krátce po spuštění vytvoří **týdenní zálohu** do složky `%APPDATA%\FotbalTipy\zalohy` (`tipy-RRRR-MM-DD.sqlite3`, drží se poslední čtyři). Obnova: zavřít aplikaci a zkopírovat vybranou zálohu přes `tipy.sqlite3` (přejmenovat na tento název).
