@@ -150,6 +150,15 @@ class WindowBrowser {
    */
   async loadHtml(url, { ready, waitMs = 15000, interactive = false, interactiveMs = 90000, title } = {}) {
     return this._use(async (win) => {
+      const started = Date.now();
+      const info = { url, interactive, shown: false, outcome: "", title: "", ms: 0 };
+      this.lastLoad = info;                      // pro diagnostiku: jak dopadlo čekání na stránku (a ověření v okně)
+      const finish = (html) => {
+        info.ms = Date.now() - started;
+        try { if (!win.isDestroyed()) info.title = win.webContents.getTitle(); } catch { /* okno už není */ }
+        info.outcome = ready(html) ? "stránka načtena" : win.isDestroyed() ? "okno bylo zavřeno dřív, než ověření prošlo" : info.shown ? "ověření v okně nedoběhlo včas" : "ověření Cloudflare se bez zásahu nedokončilo";
+        return html;
+      };
       await this._load(win, url);
       let html = await this._html(win);
       let deadline = Date.now() + waitMs;
@@ -160,13 +169,14 @@ class WindowBrowser {
       if (!ready(html) && interactive) {
         win.show();
         win.focus();
+        info.shown = true;
         deadline = Date.now() + interactiveMs;
         while (!ready(html) && Date.now() < deadline && !win.isDestroyed()) {
           await sleep(1000);
           html = await this._html(win);
         }
       }
-      return html;
+      return finish(html);
     }, { title });
   }
 

@@ -305,6 +305,8 @@ class ForebetScraper {
     }
     progress(interactive ? "Forebet: čekám na dokončení ověření v okně…" : "Forebet: zkouším prohlížeč (ochrana Cloudflare)…");
     const html = await this.browser.loadHtml(url, { ready: pageReady, waitMs: interactive ? 8000 : 15000, interactive, title: "Forebet – dokončete ověření" });
+    const load = this.browser.lastLoad;
+    if (load) this.windowNote = `Okno: ${load.interactive ? "s ověřením uživatelem" : "skryté"}${load.shown ? ", zobrazeno" : ""}, ${load.outcome}, ${Math.round(load.ms / 1000)} s, název „${load.title}“, ${html.length} znaků`;
     if (looksBlocked(200, html)) {
       throw new BlockedError("Forebet: Cloudflare kontrola neprošla. Klikněte na „Ověřit Forebet“ – otevře se okno, kde ji dokončíte. "
         + "Tipy ze Scores24 se zobrazují i bez Forebetu.");
@@ -395,7 +397,7 @@ class ForebetScraper {
       links = leagueLinks(today.html);
       add(today.matches);
     } catch (err) {
-      if (err instanceof BlockedError) throw err; // ověření je třeba u všech stránek stejně
+      if (err instanceof BlockedError) { this.report = [this.windowNote || "(okno nebylo použito)"]; throw err; } // ověření je třeba u všech stránek stejně
       firstError = err;
       reports.push({ url: config.FOREBET_TODAY_URL, html: "", matches: [], via: "", error: err.message || String(err) });
     }
@@ -409,7 +411,7 @@ class ForebetScraper {
       }
     }
 
-    this.report = [`Odkazy na ligy v nabídce: ${links.length}; sledované ligy: ${trackedLeagues(links)}`, ...reports.map(pageLine)];
+    this.report = [...(this.windowNote ? [this.windowNote] : []), `Odkazy na ligy v nabídce: ${links.length}; sledované ligy: ${trackedLeagues(links)}`, ...reports.map(pageLine)];
     if (!merged.length) throw firstError || new SourceError("Forebet: na stránce nejsou rozpoznatelné zápasy (změnila se struktura webu?).");
     return merged;
   }

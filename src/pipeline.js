@@ -209,8 +209,9 @@ class Pipeline {
     }
 
     // 2) Forebet – pravděpodobnosti (volitelný zdroj)
+    let scraper = null;
     try {
-      const scraper = new ForebetScraper(this.http, this.browser);
+      scraper = new ForebetScraper(this.http, this.browser);
       // Stránky lig na Forebetu se načítají jen pro ligy, které Scores24 právě nabízí (ženské zápasy se nesledují, Forebet je nemá).
       const leagues = new Set([...s24.rows, ...s24.tips].filter((x) => !isWomens(x)).map((x) => x.leagueKey).filter(Boolean));
       forebet = await scraper.fetch(progress, { interactive: interactiveForebet, leagues });
@@ -240,6 +241,7 @@ class Pipeline {
       }
       setStatus(result, SOURCE_FOREBET, state, message);
     } catch (err) {
+      if (scraper && scraper.report && scraper.report.length) forebetReport = scraper.report;   // i při chybě zůstane v diagnostice, jak dopadlo okno s ověřením
       const known = err instanceof SourceError || err instanceof BrowserUnavailable;
       setStatus(result, SOURCE_FOREBET, "failed", known ? err.message : `Neočekávaná chyba: ${err.message}`);
     }
