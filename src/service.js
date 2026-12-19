@@ -20,6 +20,8 @@ const { resultOk } = require("./models");
 const { fmtStamp, localDate, todayLocal } = require("./timeutil");
 const { restoreAliases, onLearn } = require("./names");
 
+const FOREBET_COOLDOWN_MS = 3 * 3600e3;   // po blokaci Cloudflare se Forebet automaticky nezkouší
+
 /** Tip → prostý objekt pro okno (data jako řetězce, plus pomocná pole). */
 function serializeTip(t) {
   const lg = config.leagueByKey(t.leagueKey);
@@ -38,6 +40,7 @@ function serializeTip(t) {
 class TipService {
   constructor({ dbFile, http, browser }) {
     this.db = new Database(dbFile);
+    this.forebetBlockedUntil = 0;                                              // do kdy se Forebet po blokaci Cloudflare nezkouší automaticky
     this.db.clearResultChecks();                                               // po startu se výsledky zkusí najít znovu (aplikace mohla dostat opravu)
     restoreAliases(this.db.learnedAliases());                                  // názvy týmů, které se aplikace dřív naučila
     onLearn(({ key, target }) => this.db.saveAlias(key, target));              // a každý nový se uloží
@@ -72,14 +75,34 @@ class TipService {
     return this._payload({ tips: this.db.tipsOfLatestRun(), statuses: run.statuses, warnings: run.warnings.filter((w) => !/HTTP 404/.test(w)), updatedAt: run.finishedAt, fromCache: true });
   }
 
-  async refresh(progress = () => {}, { interactiveForebet = false } = {}) {
+  /**
+   * Stahování tipů. `auto` = na pozadí (po startu a v pravidelných intervalech): když Forebet před chvílí zablokoval Cloudflare,
+   * nezkouší se znovu (každé zkoušení jsou desítky dotazů a blokaci jen prodlužuje); ruční „Obnovit tipy“ a „Ověřit Forebet“ ji ignorují.
+   * Když je Forebet zablokovaný a už existují uložená data, nepřepíšou se (seznam by se smrskl na tipy bez pravděpodobností).
+   */
+  async refresh(progress = () => {}, { interactiveForebet = false, auto = false } = {}) {
     if (this.busy) throw new Error("Stahování už běží.");
+    const nowMs = Date.now();
+    if (auto && !interactiveForebet && this.forebetBlockedUntil && nowMs < this.forebetBlockedUntil) {
+      const run = this.db.latestRun();
+      if (run) {
+        return this._payload({
+          tips: this.db.tipsOfLatestRun(), statuses: run.statuses, success: false, fromCache: true, updatedAt: run.finishedAt,
+          warnings: ["Forebet čeká na ověření Cloudflare, automatické stahování je pozastavené. Klikni na „Ověřit Forebet“ nebo „Obnovit tipy“.", ...run.warnings.filter((w) => !/HTTP 404/.test(w))],
+        });
+      }
+    }
     this.busy = true;
     try {
       const result = await new Pipeline({
         http: this.http, browser: this.browser, debugDir: path.join(this.dataDir, "ladeni"), goalsCache: this.goalsCache,
       }).run({ progress, interactiveForebet });
-      if (resultOk(result)) {
+      const fb = result.statuses["Forebet"];
+      const forebetBlocked = Boolean(fb && fb.state === "failed" && /Cloudflare/i.test(fb.message || ""));
+      if (forebetBlocked) this.forebetBlockedUntil = Date.now() + FOREBET_COOLDOWN_MS;
+      else if (fb && fb.state === "ok") this.forebetBlockedUntil = 0;
+      const previous = forebetBlocked ? this.db.latestRun() : null;
+      if (resultOk(result) && !previous) {
         this.db.saveRun(result);
         await updateResults(this.db, this.http, { progress, debugDir: path.join(this.dataDir, "ladeni") }).catch(() => {}); // doplní skóre a výsledky skončených zápasů
         return this._payload({ // z databáze, aby tipy už skončených zápasů měly výsledek

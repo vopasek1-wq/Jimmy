@@ -260,7 +260,7 @@ function notifyKickoffs() {
 }
 ipcMain.handle("tips:live", safe(() => service.refreshLive()));
 ipcMain.handle("tips:stats", safe((_e, id, forebetUrl) => service.matchDetail(id, forebetUrl)));
-ipcMain.handle("tips:refresh", safe((event) => service.refresh(progressTo(event))));
+ipcMain.handle("tips:refresh", safe((event, opts) => service.refresh(progressTo(event), { auto: Boolean(opts && opts.auto) })));
 ipcMain.handle("tips:verify-forebet", safe((event) => service.refresh(progressTo(event), { interactiveForebet: true })));
 ipcMain.handle("history:list", safe((_e, days) => service.history(days ?? null)));
 ipcMain.handle("history:evaluate", safe((event) => service.evaluate(progressTo(event))));

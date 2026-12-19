@@ -33,7 +33,7 @@ async function start() {
   loadKey();
 
   const age = state.payload?.updatedAt ? Date.now() - Date.parse(state.payload.updatedAt) : Infinity;
-  if (age > STALE_MS) refresh();
+  if (age > STALE_MS) refresh({ auto: true });
 }
 
 // Okno je vidět? (minimalizované nebo skryté okno nic nestahuje ani nepřekresluje; po návratu se všechno doplní hned.)
@@ -58,9 +58,10 @@ async function liveScoreTick() {
 }
 setInterval(liveScoreTick, 60e3);
 
-// Tipy se na pozadí obnovují samy: když je okno vidět a data jsou starší než hodinu (a po neúspěchu se to zkusí nejdřív za 10 minut).
+// Tipy se na pozadí obnovují samy: když je okno vidět a data jsou starší než 3 hodiny (a po neúspěchu se to zkusí nejdřív za 10 minut;
+// když Forebet blokuje Cloudflare, aplikace v hlavním procesu automatické stahování na 3 hodiny pozastaví).
 // Tlačítko „Obnovit tipy“ zůstává pro okamžité stažení.
-const AUTO_REFRESH_MS = 60 * 60e3;
+const AUTO_REFRESH_MS = 3 * 3600e3;
 const AUTO_RETRY_MS = 10 * 60e3;
 let lastAutoTry = 0;
 function autoRefresh() {
@@ -69,7 +70,7 @@ function autoRefresh() {
   const updated = state.payload.updatedAt ? Date.parse(state.payload.updatedAt) : 0;
   if (now - updated < AUTO_REFRESH_MS || now - lastAutoTry < AUTO_RETRY_MS) return;
   lastAutoTry = now;
-  refresh({ silent: true });
+  refresh({ silent: true, auto: true });
 }
 setInterval(autoRefresh, 60e3);
 

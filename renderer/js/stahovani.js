@@ -87,11 +87,11 @@ const setBusy = (busy, message = "") => {
   renderUpdated();
 };
 
-async function refresh({ verify = false, silent = false } = {}) {
+async function refresh({ verify = false, silent = false, auto = false } = {}) {
   if (state.busy || !bridge) return;
   setBusy(true, verify ? "Otevírám Forebet…" : "Připravuji stahování…");
   try {
-    const res = await (verify ? bridge.tips.verifyForebet() : bridge.tips.refresh());
+    const res = await (verify ? bridge.tips.verifyForebet() : bridge.tips.refresh({ auto }));
     if (res.ok) {
       state.payload = res.data;
       state.error = null;

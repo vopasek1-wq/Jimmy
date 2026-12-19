@@ -20,7 +20,7 @@ contextBridge.exposeInMainWorld("desktop", {
     cached: () => ipcRenderer.invoke("tips:cached"),
     live: () => ipcRenderer.invoke("tips:live"),
     stats: (id, forebetUrl) => ipcRenderer.invoke("tips:stats", id, forebetUrl),
-    refresh: () => ipcRenderer.invoke("tips:refresh"),
+    refresh: (opts) => ipcRenderer.invoke("tips:refresh", opts),
     verifyForebet: () => ipcRenderer.invoke("tips:verify-forebet"),
     onProgress: (callback) => ipcRenderer.on("tips:progress", (_event, message) => callback(String(message))),
   },
