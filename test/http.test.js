@@ -102,6 +102,13 @@ test("looksBlocked: skutečný obsah vs. stránka kontroly", () => {
   assert.equal(looksBlocked(403, "<html><head><title>Just a moment...</title></head><body>cf-browser-verification</body>"), true);
   assert.equal(looksBlocked(200, "<!DOCTYPE html><html><head><title>Just a moment...</title>"), true);
   assert.equal(looksBlocked(200, "<html><head><title>Football predictions</title></head></html>"), false);
+  // kontrola v jiném jazyce (okno prohlížeče stav HTTP nezná, bere se 200)
+  const cz = '<!DOCTYPE html><html lang="cs-CZ"><head><title>Okamžik…</title></head><body><script src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>Potvrďte, že jste člověk</body></html>';
+  assert.equal(looksBlocked(200, cz), true);
+  assert.equal(looksBlocked(200, cz.replace("Okamžik…", "Něco jiného")), true);          // i bez názvu: podle značek Cloudflare v malé stránce
+  assert.equal(looksBlocked(200, "<title>Einen Moment…</title>"), true);
+  // velká skutečná stránka se značkou kontroly kdesi uvnitř se za kontrolu nepovažuje
+  assert.equal(looksBlocked(200, `<html><head><title>Forebet</title></head><body>${"x".repeat(90000)} challenges.cloudflare.com/turnstile</body></html>`), false);
 });
 
 test("HTTP: vlastní pauza pro jednotlivý požadavek (delayMs)", async () => {

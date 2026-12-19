@@ -16,12 +16,18 @@ class BlockedError extends SourceError {
   constructor(message) { super(message); this.name = "BlockedError"; }
 }
 
-const BLOCK_TITLE = /<title>\s*(just a moment|attention required|access denied|are you a robot)/i;
+// Název stránky kontroly Cloudflare je podle jazyka prohlížeče („Just a moment…“, česky „Okamžik…“, německy „Einen Moment…“ …).
+const BLOCK_TITLE = /<title>\s*(just a moment|attention required|access denied|are you a robot|okamžik|einen moment|un moment|un instant|un momento|chwileczkę|один момент)/i;
 const BLOCK_BODY = ["cf-browser-verification", "cf-chl-", "challenges.cloudflare.com/turnstile"];
 
 /** True, pokud odpověď není skutečný obsah, ale stránka kontroly robota. */
 function looksBlocked(status, text) {
   if (BLOCK_TITLE.test(text.slice(0, 4000))) return true;
+  // Okno prohlížeče stav HTTP nezná (bere se 200), proto se malá stránka s ověřovacími značkami Cloudflare pozná i bez něj a v kterémkoli jazyce.
+  if (text.length < 80000) {
+    const low = text.slice(0, 40000).toLowerCase();
+    if (BLOCK_BODY.some((m) => low.includes(m))) return true;
+  }
   if ([403, 429, 503].includes(status)) {
     const low = text.slice(0, 20000).toLowerCase();
     return BLOCK_BODY.some((m) => low.includes(m)) || status === 403 || status === 429;
